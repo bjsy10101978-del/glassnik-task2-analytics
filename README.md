@@ -55,7 +55,8 @@ What is intentionally *not* here is listed in [§10 Known limitations](#10-known
 ## 2. Quick start
 
 ```bash
-cd "$HOME/Google Drive/My Drive/glassnik project 2"
+git clone https://github.com/bjsy10101978-del/glassnik-task2-analytics.git
+cd glassnik-task2-analytics
 
 npm test                 # 129 tests, no install needed
 npm run seed             # deterministic demo events
@@ -441,10 +442,11 @@ Corrupt lines are skipped on load and counted. `npm run reset` truncates;
 Run these from the project root in Terminal (macOS). Node 26 is installed;
 anything ≥ 20.11 works.
 
-### Step 0 — go to the project
+### Step 0 — clone the project
 
 ```bash
-cd "$HOME/Google Drive/My Drive/glassnik project 2"
+git clone https://github.com/bjsy10101978-del/glassnik-task2-analytics.git
+cd glassnik-task2-analytics
 ```
 
 ### Step 1 — automated tests
@@ -768,3 +770,11 @@ one report endpoint, different interfaces and permissions in front of it.
 5. The dashboard re-reads the full log through `/api/report` on every filter
    change. What is the smallest credible cache or pre-aggregation step before
    the file store is replaced?
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+Copyright (c) 2026 Bhargav Jayesh Kumar Patel
