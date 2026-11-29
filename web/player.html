@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glassnik player</title>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      max-width: 54rem;
+      margin: 1.5rem auto;
+      padding: 0 1rem 2rem;
+      color: #14202b;
+      line-height: 1.45;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+    .muted { color: #5c6b7a; font-size: .9rem; margin: 0 0 1rem; }
+    .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
+    label { font-size: .9rem; display: inline-flex; gap: .35rem; align-items: center; }
+    select, button {
+      font: inherit;
+      font-size: .9rem;
+      padding: .3rem .55rem;
+      border: 1px solid #c3ced9;
+      border-radius: 6px;
+      background: #fff;
+      color: inherit;
+    }
+    button { cursor: pointer; }
+    button:hover { background: #f1f5f9; }
+    video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; display: block; }
+    #status { font-size: .85rem; color: #33475b; margin: .5rem 0; font-variant-numeric: tabular-nums; }
+    ol#log {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: .8rem;
+      border-top: 1px solid #dbe3eb;
+      max-height: 45vh;
+      overflow: auto;
+    }
+    #log li { padding: .3rem .1rem; border-bottom: 1px solid #eef2f6; }
+    #log .type { font-weight: 600; }
+    #log .detail { color: #5c6b7a; }
+    .hint { font-size: .82rem; color: #5c6b7a; }
+    .nav { font-size: .85rem; margin-bottom: .75rem; }
+    .nav a { margin-right: .9rem; color: #134e6f; }
+    .nav a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>Glassnik player</h1>
+  <nav class="nav" aria-label="Pages">
+    <a href="/">Status</a><a href="/player" aria-current="page">Player</a><a href="/dashboard">Dashboard</a><a href="/creator">Creator</a>
+  </nav>
+  <p class="muted">Plays one Experience through the real tracker. Every event appears below as it is queued.</p>
+
+  <div class="row">
+    <label>Experience
+      <select id="experience" aria-label="Experience"></select>
+    </label>
+    <label><input type="checkbox" id="loop" /> Loop (records a replay)</label>
+    <button type="button" id="restart">Restart clip</button>
+    <button type="button" id="next">Quick Switch (Next)</button>
+    <button type="button" id="simulate-error">Simulate Error</button>
+    <button type="button" id="flush">Flush queue</button>
+  </div>
+
+  <video id="video" controls playsinline preload="metadata"></video>
+
+  <div class="row">
+    <button type="button" data-engage="like">Like</button>
+    <button type="button" data-engage="unlike">Unlike</button>
+    <button type="button" data-engage="share">Share</button>
+    <button type="button" data-engage="save">Save</button>
+    <button type="button" data-engage="comment">Comment</button>
+    <button type="button" id="music">Toggle music</button>
+  </div>
+
+  <p id="status">Loading experiences…</p>
+  <p class="hint">
+    Press play, pause, then background this tab: pauses are recorded with
+    <code>reason=background</code> instead of <code>user</code>. Tick Loop and let the clip end to see a replay.
+  </p>
+
+  <ol id="log" aria-live="polite"></ol>
+
+  <script type="module">
+    import { createTracker } from '/src/client/index.js';
+
+    const select = document.getElementById('experience');
+    const video = document.getElementById('video');
+    const logList = document.getElementById('log');
+    const statusLine = document.getElementById('status');
+    const loopToggle = document.getElementById('loop');
+
+    const { tracker, queue } = createTracker({ endpoint: '/api/events', musicEnabled: false });
+
+    // Mirror every accepted event into the page so the sequence is visible.
+    const enqueue = queue.enqueue.bind(queue);
+    queue.enqueue = (event) => {
+      const accepted = enqueue(event);
+      if (accepted) renderEvent(event);
+      refreshStatus();
+      return accepted;
+    };
+
+    /** @param {Record<string, any>} event */
+    function renderEvent(event) {
+      const item = document.createElement('li');
+      const type = document.createElement('span');
+      type.className = 'type';
+      type.textContent = event.event_type;
+      const detail = document.createElement('span');
+      detail.className = 'detail';
+      detail.textContent = describe(event);
+      item.append(type, detail);
+      logList.prepend(item);
+      while (logList.children.length > 80) logList.lastElementChild.remove();
+    }
+
+    /** @param {Record<string, any>} event */
+    function describe(event) {
+      const parts = [];
+      if (typeof event.watch_duration_seconds === 'number') {
+        parts.push(`${event.watch_duration_seconds.toFixed(2)}s watched`);
+      }
+      if (typeof event.progress_percent === 'number') {
+        parts.push(`${event.progress_percent.toFixed(0)}%`);
+      }
+      if (typeof event.music_enabled === 'boolean') parts.push(event.music_enabled ? 'music on' : 'music off');
+      if (event.stall_count > 0) parts.push(`${event.stall_count} stall(s)`);
+      if (event.reason) parts.push(`reason=${event.reason}`);
+      if (event.engagement?.action) parts.push(event.engagement.action);
+      if (event.error?.type) parts.push(`error=${event.error.type}`);
+      return parts.length ? ` — ${parts.join(' · ')}` : '';
+    }
+
+    let storedEvents = null;
+    async function refreshStatus() {
+      try {
+        const health = await fetch('/api/health').then((response) => response.json());
+        storedEvents = health.events;
+      } catch {
+        storedEvents = null;
+      }
+      statusLine.textContent = [
+        `view ${tracker.currentViewId ?? '—'}`,
+        `queued ${queue.size}`,
+        storedEvents === null ? 'collector unreachable' : `stored ${storedEvents}`
+      ].join(' · ');
+    }
+
+    let currentExperienceId = null;
+    tracker.attachVideo(video, { experienceId: () => currentExperienceId });
+
+    const experiences = await fetch('/api/experiences')
+      .then((response) => response.json())
+      .then((body) => body.experiences ?? [])
+      .catch(() => []);
+    tracker.experiences = experiences;
+
+    for (const experience of experiences) {
+      const option = document.createElement('option');
+      option.value = experience.id;
+      option.textContent = experience.title ?? experience.id;
+      select.append(option);
+    }
+
+    /** @param {Record<string, any>} experience @param {boolean} play */
+    function load(experience, play) {
+      currentExperienceId = experience.id;
+      video.poster = experience.poster_url ?? '';
+      video.src = experience.video_url;
+      video.load();
+      if (play) video.play().catch(() => {});
+    }
+
+    if (experiences.length > 0) {
+      select.value = experiences[0].id;
+      load(experiences[0], false);
+    }
+
+    select.addEventListener('change', () => {
+      const experience = experiences.find((item) => item.id === select.value);
+      if (experience) load(experience, true);
+    });
+
+    loopToggle.addEventListener('change', () => {
+      video.loop = loopToggle.checked;
+    });
+
+    document.getElementById('restart').addEventListener('click', () => {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    });
+
+    document.getElementById('next').addEventListener('click', () => {
+      if (experiences.length === 0) return;
+      const index = experiences.findIndex((item) => item.id === select.value);
+      const next = experiences[(index + 1) % experiences.length];
+      select.value = next.id;
+      load(next, true);
+    });
+
+    // A synthetic media error exercises the real adapter error path.
+    document.getElementById('simulate-error').addEventListener('click', () => {
+      video.dispatchEvent(new Event('error'));
+    });
+
+    document.getElementById('flush').addEventListener('click', async () => {
+      const result = await queue.flush();
+      statusLine.textContent = `flushed ${result.sent} event(s)${result.failed ? ' — retry pending' : ''}`;
+      setTimeout(refreshStatus, 1200);
+    });
+
+    for (const button of document.querySelectorAll('[data-engage]')) {
+      button.addEventListener('click', () => tracker.engage(button.dataset.engage));
+    }
+
+    let musicOn = false;
+    const musicButton = document.getElementById('music');
+    musicButton.textContent = 'Music: off';
+    musicButton.addEventListener('click', () => {
+      musicOn = !musicOn;
+      tracker.setMusicEnabled(musicOn);
+      musicButton.textContent = musicOn ? 'Music: on' : 'Music: off';
+    });
+
+    // pagehide/visibilitychange flush with sendBeacon for interrupted sessions.
+    setInterval(refreshStatus, 2000);
+    refreshStatus();
+  </script>
+</body>
+</html>

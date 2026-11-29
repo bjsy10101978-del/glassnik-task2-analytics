@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glassnik analytics dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #14202b;
+      --muted: #5c6b7a;
+      --line: #dbe3eb;
+      --soft: #f4f7fa;
+      --accent: #1f6f8b;
+      --accent-soft: #8ab6d6;
+      --danger: #a63d40;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: #fbfcfd;
+      line-height: 1.45;
+    }
+    header {
+      padding: 1.25rem 1.5rem .75rem;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+    .nav { font-size: .85rem; margin-bottom: .35rem; }
+    .nav a { margin-right: .9rem; color: #134e6f; }
+    .nav a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+    h1 { font-size: 1.35rem; margin: 0 0 .2rem; }
+    .sub { margin: 0; color: var(--muted); font-size: .9rem; }
+    main { padding: 1rem 1.5rem 2.5rem; max-width: 1180px; margin: 0 auto; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end;
+      padding: .85rem 0 1rem;
+    }
+    .field { display: flex; flex-direction: column; gap: .2rem; font-size: .78rem; color: var(--muted); }
+    select, .button {
+      font: inherit; font-size: .88rem; padding: .38rem .6rem;
+      border: 1px solid #c3ced9; border-radius: 6px; background: #fff; color: inherit;
+    }
+    .button {
+      cursor: pointer; text-decoration: none; display: inline-flex;
+      align-items: center; gap: .35rem; background: var(--accent); color: #fff;
+      border-color: var(--accent); font-weight: 600;
+    }
+    .button:hover { background: #175a72; }
+    .status { margin: 0 0 1rem; font-size: .82rem; color: var(--muted); }
+    .status.error { color: var(--danger); }
+    .kpis {
+      display: grid; gap: .65rem;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      margin-bottom: 1.25rem;
+    }
+    .kpi {
+      background: #fff; border: 1px solid var(--line); border-radius: 8px;
+      padding: .7rem .8rem;
+    }
+    .kpi-label { margin: 0; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .kpi-value { margin: .25rem 0 .15rem; font-size: 1.4rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .kpi-hint { margin: 0; font-size: .72rem; color: var(--muted); }
+    section { margin-bottom: 1.5rem; }
+    h2 { font-size: 1rem; margin: 0 0 .5rem; }
+    h3 { font-size: .9rem; margin: 0 0 .4rem; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; }
+    .legend { display: flex; gap: 1rem; font-size: .76rem; color: var(--muted); margin-bottom: .4rem; }
+    .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; }
+    .swatch.starts { background: var(--accent-soft); }
+    .swatch.completed { background: var(--accent); }
+    svg { width: 100%; height: auto; display: block; }
+    .platforms { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+    .platforms li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: .25rem .6rem; font-size: .8rem; }
+    .platform-name { font-weight: 600; text-transform: capitalize; }
+    .track { background: var(--soft); border-radius: 4px; height: .7rem; overflow: hidden; align-self: center; }
+    .fill { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+    .platform-meta { grid-column: 2; color: var(--muted); font-size: .74rem; }
+    .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    th, td { padding: .45rem .6rem; text-align: right; border-bottom: 1px solid #eef2f6; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { background: var(--soft); position: sticky; top: 0; font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+    thead button {
+      background: none; border: 0; padding: 0; font: inherit; color: inherit;
+      cursor: pointer; text-transform: inherit; letter-spacing: inherit;
+    }
+    thead button:hover { color: var(--ink); }
+    .arrow { font-size: .65rem; }
+    tbody tr:hover { background: #fafcfe; }
+    .exp-title { font-weight: 600; }
+    .exp-id { display: block; color: var(--muted); font-size: .7rem; font-weight: 400; }
+    .split { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    .empty { color: var(--muted); font-size: .82rem; margin: .25rem 0; }
+    .event-type { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem; }
+    .detail { color: var(--muted); }
+    footer { color: var(--muted); font-size: .76rem; padding: 0 1.5rem 2rem; max-width: 1180px; margin: 0 auto; }
+
+    .funnel { display: grid; gap: .55rem; }
+    .funnel-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 7rem; gap: .6rem; align-items: center; font-size: .8rem; }
+    .funnel-label { color: var(--muted); }
+    .funnel-row .track { height: .85rem; }
+    .funnel-value { text-align: right; font-variant-numeric: tabular-nums; }
+    .funnel-row.start .fill { background: #9fc0d6; }
+    .funnel-row.end .fill { background: var(--accent); }
+    .grid-2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .music-card { border: 1px solid var(--line); border-radius: 8px; padding: .8rem .9rem; background: #fff; }
+    .music-card.on { border-top: 3px solid var(--accent); }
+    .music-card.off { border-top: 3px solid #9aa8b5; }
+    .music-card dl { display: grid; grid-template-columns: 1fr auto; gap: .25rem .6rem; margin: .35rem 0 0; font-size: .82rem; }
+    .music-card dt { color: var(--muted); }
+    .music-card dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .comparison { font-size: .82rem; color: var(--muted); margin-top: .6rem; }
+    .grid-2 > .comparison { grid-column: 1 / -1; margin-top: 0; }
+    .comparison strong { color: var(--ink); }
+    .quality-grid { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .quality { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .65rem .75rem; }
+    .quality .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .quality .value { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: .15rem; }
+    .quality .hint { font-size: .72rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Status</a><a href="/player">Player</a><a href="/dashboard" aria-current="page">Dashboard</a><a href="/creator">Creator</a>
+    </nav>
+    <h1>Glassnik analytics dashboard</h1>
+    <p class="sub">Reads <code>GET /api/report</code>: one started view id, maximum cumulative watch, completion by event or 95&nbsp;%&nbsp;+&nbsp;90&nbsp;%, replays as extra views, a watched-time funnel, abandoned views after 30 minutes idle, and music-on/off comparison.</p>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <label class="field">Date range
+        <select id="range" data-range>
+          <option value="7d">Last 7 days</option>
+          <option value="30d" selected>Last 30 days</option>
+          <option value="all">All time</option>
+        </select>
+      </label>
+      <label class="field">Platform
+        <select id="platform">
+          <option value="all" selected>All platforms</option>
+          <option value="web">Web</option>
+          <option value="android">Android</option>
+          <option value="ios">iOS</option>
+        </select>
+      </label>
+      <label class="field">Category
+        <select id="category"><option value="all">All categories</option></select>
+      </label>
+      <label class="field">Place
+        <select id="place"><option value="all">All places</option></select>
+      </label>
+      <label class="field">Destination
+        <select id="destination"><option value="all">All destinations</option></select>
+      </label>
+      <label class="field">Music
+        <select id="music">
+          <option value="all" selected>All views</option>
+          <option value="on">Music on</option>
+          <option value="off">Music off</option>
+          <option value="unknown">Unknown</option>
+        </select>
+      </label>
+      <a id="csv" class="button" href="/api/report?format=csv&amp;range=30d&amp;platform=all">Export CSV</a>
+    </div>
+
+    <p id="status" class="status" role="status">Loading report…</p>
+
+    <div id="kpis" class="kpis" aria-label="Key metrics"></div>
+
+    <section>
+      <h2>Playback funnel</h2>
+      <div class="panel">
+        <p class="empty" style="margin:0 0 .65rem">Share of starts that watched at least this much of the Experience. Based on observed watch time, so seeking to the end does not inflate it.</p>
+        <div id="funnel" class="funnel"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Funnel by Experience</h2>
+      <div class="table-wrap">
+        <table id="funnel-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Category comparison</h2>
+      <div class="table-wrap">
+        <table id="category-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Place comparison</h2>
+      <div class="table-wrap">
+        <table id="place-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Destination comparison</h2>
+      <div class="table-wrap">
+        <table id="destination-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Music comparison</h2>
+      <div id="music-panel" class="grid-2"></div>
+    </section>
+
+    <section>
+      <h2>Playback quality</h2>
+      <div id="quality" class="quality-grid"></div>
+    </section>
+
+    <section>
+      <h2>Daily trend</h2>
+      <div class="panel">
+        <div class="legend">
+          <span><span class="swatch starts"></span>starts</span>
+          <span><span class="swatch completed"></span>completed</span>
+        </div>
+        <div id="daily"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Platform split</h2>
+      <div class="panel" id="platforms"></div>
+    </section>
+
+    <section>
+      <h2>Per-Experience breakdown</h2>
+      <div class="table-wrap">
+        <table id="experience-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="split">
+      <section>
+        <h2>Playback errors</h2>
+        <div class="table-wrap">
+          <table id="error-table">
+            <thead>
+              <tr><th scope="col">Type</th><th scope="col">Events</th><th scope="col">Fatal</th><th scope="col">Views</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>Recent events</h2>
+        <div class="table-wrap">
+          <table id="recent-table">
+            <thead>
+              <tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Experience</th><th scope="col">Platform</th><th scope="col">Detail</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    Prototype collector: <code>data/events.ndjson</code>. Every filter re-queries <code>/api/report</code>;
+    the CSV export uses the same filters. Abandoned views are views with no completion or skip whose last
+    event is more than 30 minutes old.
+  </footer>
+
+  <script>
+    'use strict';
+
+    const state = {
+      range: '30d',
+      platform: 'all',
+      category: 'all',
+      place: 'all',
+      destination: 'all',
+      music: 'all',
+      report: null,
+      sortKey: 'starts',
+      sortDir: 'desc'
+    };
+
+    const FILTERS = ['range', 'platform', 'category', 'place', 'destination', 'music'];
+    const el = (id) => document.getElementById(id);
+    const num = (value) => Number(value ?? 0);
+    const int = (value) => num(value).toLocaleString();
+    const secs = (value) => `${num(value).toFixed(1)}s`;
+    const percent = (value) => `${num(value).toFixed(1)}%`;
+    const signed = (value) => `${num(value) >= 0 ? '+' : ''}${num(value).toFixed(1)}`;
+
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[character]));
+
+    const columns = [
+      { key: 'title', label: 'Experience', kind: 'text', value: (row) => row.title ?? row.experience_id },
+      { key: 'starts', label: 'Starts', kind: 'number' },
+      { key: 'completed_views', label: 'Completed', kind: 'number' },
+      { key: 'completion_percent', label: 'Completion', kind: 'percent' },
+      { key: 'average_watch_seconds', label: 'Avg watch', kind: 'seconds' },
+      { key: 'median_watch_seconds', label: 'Median', kind: 'seconds', value: (row) => row.quality?.median_watch_seconds ?? 0 },
+      { key: 'average_watched_percent', label: 'Avg watched', kind: 'percent' },
+      { key: 'replays', label: 'Replays', kind: 'number' },
+      { key: 'abandoned_views', label: 'Abandoned', kind: 'number' },
+      { key: 'engagement', label: 'Engagement', kind: 'number', value: (row) => row.engagement?.total ?? 0 },
+      { key: 'errors', label: 'Errors', kind: 'number', value: (row) => row.errors?.total ?? 0 }
+    ];
+
+    function queryParams(extra = {}) {
+      const params = new URLSearchParams();
+      for (const key of FILTERS) params.set(key, state[key]);
+      for (const [key, value] of Object.entries(extra)) params.set(key, value);
+      return params;
+    }
+
+    function syncCsv() {
+      el('csv').href = `/api/report?${queryParams({ format: 'csv' })}`;
+    }
+
+    function fillSelect(id, values, allLabel) {
+      const select = el(id);
+      if (select.dataset.filled === '1') return;
+      select.innerHTML = `<option value="all">${escapeHtml(allLabel)}</option>` +
+        values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+      select.dataset.filled = '1';
+    }
+
+    async function load() {
+      const status = el('status');
+      status.textContent = 'Loading report…';
+      status.classList.remove('error');
+      syncCsv();
+      try {
+        const response = await fetch(`/api/report?${queryParams()}`);
+        if (!response.ok) throw new Error(`report request failed (${response.status})`);
+        state.report = await response.json();
+        const report = state.report;
+        fillSelect('category', report.filter_options?.categories ?? [], 'All categories');
+        fillSelect('place', report.filter_options?.places ?? [], 'All places');
+        fillSelect('destination', report.filter_options?.destinations ?? [], 'All destinations');
+        status.textContent = [
+          `Range: ${report.range.label}`,
+          `platform: ${report.filters.platform}`,
+          `category: ${report.filters.category}`,
+          `place: ${report.filters.place}`,
+          `destination: ${report.filters.destination}`,
+          `music: ${report.filters.music}`,
+          `${int(report.views_in_range)} views in range`,
+          `${int(report.event_count)} events stored`
+        ].join(' · ');
+        render();
+      } catch (error) {
+        status.textContent = `Could not load the report: ${error.message}`;
+        status.classList.add('error');
+      }
+    }
+
+    function render() {
+      renderKpis();
+      renderFunnel();
+      renderFunnelTable();
+      renderDimension('category-table', state.report.categories ?? [], 'Category');
+      renderDimension('place-table', state.report.places ?? [], 'Place');
+      renderDimension('destination-table', state.report.destinations ?? [], 'Destination');
+      renderMusic();
+      renderQuality();
+      el('daily').innerHTML = dailyChart(state.report.daily ?? []);
+      el('platforms').innerHTML = platformChart(state.report.platforms ?? []);
+      renderExperiences();
+      renderErrors();
+      renderRecent();
+    }
+
+    function renderKpis() {
+      const overview = state.report.overview;
+      const cards = [
+        ['Video starts', int(overview.starts), 'one view per started view id'],
+        ['Completed views', int(overview.completed_views), 'event, or ≥ 95 % progress + ≥ 90 % watched'],
+        ['Completion rate', percent(overview.completion_percent), `${int(overview.completed_views)} of ${int(overview.starts)} views`],
+        ['Total watch time', secs(overview.total_watch_seconds), 'max cumulative watch per view'],
+        ['Avg viewing duration', secs(overview.average_watch_seconds), 'total watch ÷ starts'],
+        ['Median watch', secs(overview.quality?.median_watch_seconds), `p90 ${secs(overview.quality?.p90_watch_seconds)}`],
+        ['Avg % watched', percent(overview.average_watched_percent), 'of each Experience length'],
+        ['Replays', int(overview.replays), 'extra views per viewer/session'],
+        ['Engagement', int(overview.engagement.total), `${int(overview.engagement.engaged_views)} engaged views`],
+        ['Abandoned views', int(overview.abandoned_views), `${percent(overview.abandoned_percent)} · idle > ${Math.round((state.report.abandon_after_seconds ?? 1800) / 60)} min, no completion`],
+        ['Opened, never played', int(overview.opened_never_played), 'no watch time recorded'],
+        ['Failure rate', percent(num(overview.errors.failure_rate) * 100), `${int(overview.errors.total)} errors · ${int(overview.errors.fatal_views)} fatal views`]
+      ];
+      el('kpis').innerHTML = cards.map(([label, value, hint]) => `
+        <article class="kpi">
+          <p class="kpi-label">${escapeHtml(label)}</p>
+          <p class="kpi-value">${escapeHtml(value)}</p>
+          <p class="kpi-hint">${escapeHtml(hint)}</p>
+        </article>`).join('');
+    }
+
+    function renderFunnel() {
+      const overview = state.report.overview;
+      const rows = state.report.funnel ?? [];
+      const starts = num(overview.starts);
+      if (!starts) {
+        el('funnel').innerHTML = '<p class="empty">No starts in this selection.</p>';
+        return;
+      }
+      const bar = (label, views, percentValue, className) => `
+        <div class="funnel-row ${className}">
+          <span class="funnel-label">${escapeHtml(label)}</span>
+          <span class="track"><span class="fill" style="width:${Math.max(0, Math.min(100, percentValue)).toFixed(1)}%"></span></span>
+          <span class="funnel-value">${int(views)} · ${percent(percentValue)}</span>
+        </div>`;
+      el('funnel').innerHTML = [
+        bar('Started', starts, 100, 'start'),
+        ...rows.map((row) => bar(`Watched ≥ ${row.threshold}%`, row.views, row.percent, '')),
+        bar('Completed', overview.completed_views,
+          starts ? (num(overview.completed_views) / starts) * 100 : 0, 'end')
+      ].join('');
+    }
+
+    function renderFunnelTable() {
+      const table = el('funnel-table');
+      const rows = (state.report.experiences ?? []).filter((row) => row.starts > 0);
+      const thresholds = (state.report.funnel ?? []).map((row) => row.threshold);
+      table.querySelector('thead').innerHTML = `
+        <tr><th scope="col">Experience</th><th scope="col">Length</th><th scope="col">Starts</th>` +
+        thresholds.map((threshold) => `<th scope="col">≥ ${threshold}%</th>`).join('') +
+        '<th scope="col">Completed</th></tr>';
+      table.querySelector('tbody').innerHTML = rows.length
+        ? rows.map((row) => {
+          const cells = thresholds.map((threshold) => {
+            const bucket = (row.funnel ?? []).find((item) => item.threshold === threshold);
+            return `<td>${int(bucket?.views ?? 0)} <span class="detail">(${percent(bucket?.percent ?? 0)})</span></td>`;
+          }).join('');
+          return `<tr>
+            <td><span class="exp-title">${escapeHtml(row.title ?? row.experience_id)}</span></td>
+            <td>${secs(row.duration_seconds)}</td>
+            <td>${int(row.starts)}</td>
+            ${cells}
+            <td>${int(row.completed_views)} <span class="detail">(${percent(row.completion_percent)})</span></td>
+          </tr>`;
+        }).join('')
+        : '<tr><td colspan="8" class="empty">No Experiences in this selection.</td></tr>';
+    }
+
+    function renderDimension(tableId, rows, label) {
+      const table = el(tableId);
+      table.querySelector('thead').innerHTML = `
+        <tr><th scope="col">${escapeHtml(label)}</th><th scope="col">Starts</th><th scope="col">Completed</th>
+        <th scope="col">Completion</th><th scope="col">Avg watch</th><th scope="col">Avg watched</th>
+        <th scope="col">Abandoned</th><th scope="col">Engagement</th></tr>`;
+      table.querySelector('tbody').innerHTML = rows.length
+        ? rows.map((row) => `
+          <tr>
+            <td>${escapeHtml(row.id)}</td>
+            <td>${int(row.starts)}</td>
+            <td>${int(row.completed_views)}</td>
+            <td>${percent(row.completion_percent)}</td>
+            <td>${secs(row.average_watch_seconds)}</td>
+            <td>${percent(row.average_watched_percent)}</td>
+            <td>${int(row.abandoned_views)}</td>
+            <td>${int(row.engagement_total)}</td>
+          </tr>`).join('')
+        : `<tr><td colspan="8" class="empty">No ${escapeHtml(label.toLowerCase())} data in this selection.</td></tr>`;
+    }
+
+    function renderMusic() {
+      const music = state.report.overview.music;
+      if (!music) {
+        el('music-panel').innerHTML = '<p class="empty">No music data.</p>';
+        return;
+      }
+      const card = (label, row, className) => `
+        <article class="music-card ${className}">
+          <h3>${escapeHtml(label)}</h3>
+          <dl>
+            <dt>Starts</dt><dd>${int(row.starts)}</dd>
+            <dt>Completion</dt><dd>${percent(row.completion_percent)}</dd>
+            <dt>Avg watch</dt><dd>${secs(row.average_watch_seconds)}</dd>
+            <dt>Avg watched</dt><dd>${percent(row.average_watched_percent)}</dd>
+            <dt>Engagement</dt><dd>${int(row.engagement_total)} (${percent(num(row.engagement_rate) * 100)} of views)</dd>
+          </dl>
+        </article>`;
+      const comparison = music.comparison ?? {};
+      const comparable = num(music.enabled?.starts) > 0 && num(music.disabled?.starts) > 0;
+      const note = music.unknown?.starts
+        ? `<p class="comparison">${int(music.unknown.starts)} views have no music flag and are excluded from the comparison.</p>`
+        : '';
+      const delta = comparable
+        ? `<p class="comparison">
+          Music on vs off: completion <strong>${signed(comparison.completion_rate_delta_points)} pp</strong>,
+          average watch <strong>${signed(comparison.average_watch_delta_seconds)}s</strong>,
+          engagement <strong>${signed(comparison.engagement_rate_delta_points)} pp</strong>.
+          Observational only — viewers choose music, so this is not causal.
+        </p>`
+        : `<p class="comparison">Not enough views on both sides in this selection to compare music on and off.</p>`;
+      el('music-panel').innerHTML = card('Music on', music.enabled, 'on') + card('Music off', music.disabled, 'off') + delta + note;
+    }
+
+    function renderQuality() {
+      const quality = state.report.overview.quality;
+      if (!quality) {
+        el('quality').innerHTML = '<p class="empty">No quality data.</p>';
+        return;
+      }
+      const cards = [
+        ['Avg startup', `${int(quality.average_startup_ms)} ms`, `${int(quality.startup_views)} views with timing`],
+        ['Median watch', secs(quality.median_watch_seconds), `p90 ${secs(quality.p90_watch_seconds)}`],
+        ['Stalled views', `${int(quality.stall_views)} · ${percent(num(quality.stall_rate) * 100)}`, `${int(quality.total_stalls)} stalls`],
+        ['Buffering time', secs(quality.total_buffering_seconds), `${secs(quality.average_buffering_seconds)} per view`]
+      ];
+      el('quality').innerHTML = cards.map(([label, value, hint]) => `
+        <article class="quality">
+          <div class="label">${escapeHtml(label)}</div>
+          <div class="value">${escapeHtml(value)}</div>
+          <div class="hint">${escapeHtml(hint)}</div>
+        </article>`).join('');
+    }
+
+    function dailyChart(rows) {
+      if (!rows.length) return '<p class="empty">No daily data in this range.</p>';
+      const width = 760;
+      const height = 220;
+      const left = 42;
+      const right = 12;
+      const top = 12;
+      const bottom = 30;
+      const plotWidth = width - left - right;
+      const plotHeight = height - top - bottom;
+      const max = Math.max(1, ...rows.map((row) => num(row.starts)));
+      const step = plotWidth / rows.length;
+      const barWidth = Math.max(2, Math.min(22, step * 0.62));
+      const labelEvery = Math.max(1, Math.ceil(rows.length / 7));
+
+      const grid = [0, 0.5, 1].map((fraction) => {
+        const y = top + plotHeight - fraction * plotHeight;
+        return `<line x1="${left}" x2="${width - right}" y1="${y}" y2="${y}" stroke="#e3eaf1" />`
+          + `<text x="${left - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#5c6b7a">${Math.round(max * fraction)}</text>`;
+      }).join('');
+
+      const bars = rows.map((row, index) => {
+        const x = left + index * step + (step - barWidth) / 2;
+        const startsHeight = (num(row.starts) / max) * plotHeight;
+        const completedHeight = (num(row.completed_views) / max) * plotHeight;
+        return `<g><title>${escapeHtml(row.date)} · ${int(row.starts)} starts · ${int(row.completed_views)} completed · ${secs(row.watch_seconds)}</title>`
+          + `<rect x="${x.toFixed(1)}" y="${(top + plotHeight - startsHeight).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${startsHeight.toFixed(1)}" rx="2" fill="#8ab6d6" />`
+          + `<rect x="${x.toFixed(1)}" y="${(top + plotHeight - completedHeight).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${completedHeight.toFixed(1)}" rx="2" fill="#1f6f8b" />`
+          + '</g>';
+      }).join('');
+
+      const labels = rows.map((row, index) => {
+        if (index % labelEvery !== 0 && index !== rows.length - 1) return '';
+        const x = left + index * step + step / 2;
+        return `<text x="${x.toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="10" fill="#5c6b7a">${escapeHtml(String(row.date).slice(5))}</text>`;
+      }).join('');
+
+      return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily starts and completed views">${grid}${bars}${labels}</svg>`;
+    }
+
+    function platformChart(rows) {
+      if (!rows.length) return '<p class="empty">No platform data in this range.</p>';
+      const max = Math.max(1, ...rows.map((row) => num(row.starts)));
+      return `<ul class="platforms">${rows.map((row) => `
+        <li>
+          <span class="platform-name">${escapeHtml(row.platform)}</span>
+          <span class="track"><span class="fill" style="width:${(num(row.starts) / max * 100).toFixed(1)}%"></span></span>
+          <span class="platform-meta">${int(row.starts)} starts · ${percent(num(row.completion_rate) * 100)} complete · ${secs(row.watch_seconds)}</span>
+        </li>`).join('')}</ul>`;
+    }
+
+    function renderExperiences() {
+      const table = el('experience-table');
+      const direction = state.sortDir === 'asc' ? 1 : -1;
+      const column = columns.find((item) => item.key === state.sortKey) ?? columns[1];
+      const read = column.value ?? ((row) => num(row[column.key]));
+
+      const rows = [...(state.report.experiences ?? [])].sort((a, b) => {
+        const leftValue = read(a);
+        const rightValue = read(b);
+        if (column.kind === 'text') {
+          return String(leftValue ?? '').localeCompare(String(rightValue ?? '')) * direction;
+        }
+        return (num(leftValue) - num(rightValue)) * direction;
+      });
+
+      table.querySelector('thead').innerHTML = `<tr>${columns.map((item) => {
+        const active = item.key === state.sortKey;
+        const arrow = active ? (state.sortDir === 'asc' ? '▲' : '▼') : '';
+        return `<th scope="col" aria-sort="${active ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}">`
+          + `<button type="button" data-sort="${item.key}">${escapeHtml(item.label)} <span class="arrow">${arrow}</span></button></th>`;
+      }).join('')}</tr>`;
+
+      table.querySelector('tbody').innerHTML = rows.length
+        ? rows.map((row) => `
+          <tr>
+            <td><span class="exp-title">${escapeHtml(row.title ?? row.experience_id)}</span><span class="exp-id">${escapeHtml(row.experience_id)}</span></td>
+            <td>${int(row.starts)}</td>
+            <td>${int(row.completed_views)}</td>
+            <td>${percent(row.completion_percent)}</td>
+            <td>${secs(row.average_watch_seconds)}</td>
+            <td>${secs(row.quality?.median_watch_seconds)}</td>
+            <td>${percent(row.average_watched_percent)}</td>
+            <td>${int(row.replays)}</td>
+            <td>${int(row.abandoned_views)}</td>
+            <td>${int(row.engagement?.total)}</td>
+            <td>${int(row.errors?.total)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="11" class="empty">No Experiences in this range.</td></tr>';
+    }
+
+    function renderErrors() {
+      const rows = state.report.errors ?? [];
+      el('error-table').querySelector('tbody').innerHTML = rows.length
+        ? rows.map((row) => `
+          <tr>
+            <td>${escapeHtml(row.type)}</td>
+            <td>${int(row.count)}</td>
+            <td>${int(row.fatal_count)}</td>
+            <td>${int(row.views)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="4" class="empty">No playback errors in this range.</td></tr>';
+    }
+
+    function eventDetail(event) {
+      const parts = [];
+      if (typeof event.watch_duration_seconds === 'number') parts.push(secs(event.watch_duration_seconds));
+      if (typeof event.progress_percent === 'number') parts.push(percent(event.progress_percent));
+      if (typeof event.music_enabled === 'boolean') parts.push(event.music_enabled ? 'music on' : 'music off');
+      if (num(event.stall_count) > 0) parts.push(`${int(event.stall_count)} stall(s)`);
+      if (event.reason) parts.push(`reason: ${event.reason}`);
+      if (event.engagement_action) parts.push(event.engagement_action);
+      if (event.error_type) parts.push(`error: ${event.error_type}`);
+      return parts.join(' · ') || '—';
+    }
+
+    function renderRecent() {
+      const rows = state.report.recent ?? [];
+      el('recent-table').querySelector('tbody').innerHTML = rows.length
+        ? rows.map((event) => `
+          <tr>
+            <td>${escapeHtml(new Date(event.occurred_at).toLocaleString())}</td>
+            <td class="event-type">${escapeHtml(event.event_type)}</td>
+            <td>${escapeHtml(event.experience_title ?? '—')}</td>
+            <td>${escapeHtml(event.device_platform ?? '—')}</td>
+            <td class="detail">${escapeHtml(eventDetail(event))}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="5" class="empty">No events in this range.</td></tr>';
+    }
+
+    el('experience-table').querySelector('thead').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-sort]');
+      if (!button) return;
+      const key = button.dataset.sort;
+      if (state.sortKey === key) {
+        state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sortKey = key;
+        state.sortDir = key === 'title' ? 'asc' : 'desc';
+      }
+      renderExperiences();
+    });
+
+    for (const key of FILTERS) {
+      el(key).addEventListener('change', (event) => {
+        state[key] = event.target.value;
+        load();
+      });
+    }
+
+    load();
+  </script>
+</body>
+</html>

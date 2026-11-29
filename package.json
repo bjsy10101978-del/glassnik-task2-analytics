@@ -1,0 +1,30 @@
+{
+  "name": "glassnik-video-analytics",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone viewing-events and analytics prototype for Glassnik Experiences.",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node src/server/server.js",
+    "dev": "node --watch src/server/server.js",
+    "seed": "node scripts/seed-demo.js",
+    "reset": "node scripts/reset-data.js",
+    "verify:analytics": "node scripts/verify-analytics.js",
+    "evidence": "node scripts/generate-evidence.js",
+    "simulate": "node scripts/simulate-session.js",
+    "test": "node --test --test-concurrency=1",
+    "test:watch": "node --test --watch --test-concurrency=1",
+    "check": "node --check src/server/server.js && node --check src/server/store.js && node --check src/server/demo-data.js && node --check src/shared/event-schema.js && node --check src/shared/metrics.js && node --check src/client/index.js && node --check src/client/event-queue.js && node --check src/client/playback-meter.js && node --check scripts/generate-evidence.js"
+  },
+  "keywords": [
+    "glassnik",
+    "analytics",
+    "video",
+    "events",
+    "prototype"
+  ],
+  "license": "UNLICENSED"
+}

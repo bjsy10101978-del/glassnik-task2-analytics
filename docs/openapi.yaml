@@ -1,0 +1,605 @@
+openapi: 3.1.0
+info:
+  title: Glassnik Analytics Collector API
+  version: 1.0.0
+  description: |
+    Zero-dependency collector for Glassnik viewing events.
+
+    The prototype has no authentication. `GET /api/creator/report` requires a
+    videographer id; in production that value is injected by verified auth
+    middleware rather than supplied by the browser. Unknown videographer ids
+    return empty scoped statistics and never platform-wide totals.
+servers:
+  - url: http://127.0.0.1:4173
+    description: Local collector
+tags:
+  - name: Events
+  - name: Reports
+  - name: Catalogue
+paths:
+  /api/events:
+    post:
+      tags: [Events]
+      summary: Ingest one event, an array, or a batch envelope
+      description: |
+        Send `{ "events": [...] }` with at most 200 events and at most 512 KB of
+        JSON. Duplicate `event_id` values are counted as duplicates rather than
+        stored twice. Private fields are stripped and events are rebuilt from an
+        allowlist before they reach disk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchRequest'
+      responses:
+        '202':
+          description: At least one event was accepted or deduplicated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          description: Malformed JSON, invalid envelope, or more than 200 events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Body exceeded 512 KB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Content-Type was not JSON or text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Every event was rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+  /api/report:
+    get:
+      tags: [Reports]
+      summary: Platform-wide analytics report
+      parameters:
+        - $ref: '#/components/parameters/Range'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/Place'
+        - $ref: '#/components/parameters/Destination'
+        - $ref: '#/components/parameters/Music'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/RecentLimit'
+      responses:
+        '200':
+          description: JSON report, or a per-Experience CSV when `format=csv`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+            text/csv:
+              schema:
+                type: string
+  /api/creator/report:
+    get:
+      tags: [Reports]
+      summary: Creator-scoped analytics report
+      description: |
+        Returns the same report shape as `/api/report`, restricted to the
+        Experiences owned by `videographer_id`. Views, experiences, funnel,
+        overview, daily rows, filter options, recent events and CSV output are
+        all scoped; an unknown id returns zeroed statistics and `all` is not a
+        wildcard. When both the header and the query parameter are present, the
+        header wins so verified auth middleware cannot be overridden by a
+        browser-supplied query value.
+      parameters:
+        - name: videographer_id
+          in: query
+          required: false
+          description: Opaque creator id. Required unless the header is supplied.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]+$'
+        - name: x-videographer-id
+          in: header
+          required: false
+          description: Alternative to the query parameter (production auth middleware sets this).
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]+$'
+        - $ref: '#/components/parameters/Range'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/Place'
+        - $ref: '#/components/parameters/Destination'
+        - $ref: '#/components/parameters/Music'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/RecentLimit'
+      responses:
+        '200':
+          description: Scoped JSON report, or a scoped CSV when `format=csv`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: Neither the query parameter nor the header supplied a videographer id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/experiences:
+    get:
+      tags: [Catalogue]
+      summary: Experience catalogue, including creator metadata
+      responses:
+        '200':
+          description: Catalogue entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [experiences]
+                properties:
+                  experiences:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Experience'
+  /api/health:
+    get:
+      tags: [Catalogue]
+      summary: Collector health and sweep status
+      responses:
+        '200':
+          description: Health snapshot.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, schema_version, events]
+                properties:
+                  ok:
+                    type: boolean
+                  schema_version:
+                    type: integer
+                  events:
+                    type: integer
+                  uptime_seconds:
+                    type: integer
+                  admin_enabled:
+                    type: boolean
+                  max_batch_events:
+                    type: integer
+                  abandon_after_seconds:
+                    type: integer
+                  swept_views:
+                    type: integer
+                  last_swept_at:
+                    type: [string, 'null']
+                    format: date-time
+components:
+  parameters:
+    Range:
+      name: range
+      in: query
+      schema:
+        type: string
+        enum: ['7d', '30d', 'all']
+        default: 30d
+    From:
+      name: from
+      in: query
+      description: ISO-8601 start (overrides `range`).
+      schema:
+        type: string
+        format: date-time
+    To:
+      name: to
+      in: query
+      description: ISO-8601 end.
+      schema:
+        type: string
+        format: date-time
+    Platform:
+      name: platform
+      in: query
+      schema:
+        type: string
+        enum: [all, web, android, ios]
+        default: all
+    Category:
+      name: category
+      in: query
+      schema:
+        type: string
+    Place:
+      name: place
+      in: query
+      schema:
+        type: string
+    Destination:
+      name: destination
+      in: query
+      schema:
+        type: string
+    Music:
+      name: music
+      in: query
+      schema:
+        type: string
+        enum: [all, on, off, unknown]
+        default: all
+    Format:
+      name: format
+      in: query
+      schema:
+        type: string
+        enum: [json, csv]
+        default: json
+    RecentLimit:
+      name: recent_limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+  schemas:
+    Event:
+      type: object
+      description: |
+        One canonical event. Playback events also require `experience_id` and
+        `view_id`. Unknown fields and private data are discarded.
+      required: [event_type, session_id]
+      properties:
+        event_id:
+          type: string
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+        event_type:
+          type: string
+          enum:
+            - experience_started
+            - experience_progress
+            - experience_completed
+            - experience_replayed
+            - experience_paused
+            - experience_resumed
+            - experience_error
+            - experience_engagement
+            - experience_skipped
+            - category_selected
+            - place_selected
+            - destination_selected
+            - music_enabled
+            - music_disabled
+            - playlist_started
+            - premium_page_viewed
+        session_id:
+          type: string
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+        viewer_id:
+          type: string
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+        device_platform:
+          type: string
+          enum: [android, ios, web, unknown]
+        occurred_at:
+          type: string
+          format: date-time
+        sequence:
+          type: integer
+          minimum: 0
+        experience_id:
+          type: string
+        view_id:
+          type: string
+        video_duration_seconds:
+          type: number
+          minimum: 0
+        watch_duration_seconds:
+          type: number
+          minimum: 0
+          description: Cumulative media seconds watched in this view.
+        position_seconds:
+          type: number
+          minimum: 0
+        progress_percent:
+          type: number
+          minimum: 0
+          maximum: 100
+        music_enabled:
+          type: boolean
+        time_to_first_play_ms:
+          type: number
+          minimum: 0
+        stall_count:
+          type: integer
+          minimum: 0
+        buffering_seconds:
+          type: number
+          minimum: 0
+        replay_of_view_id:
+          type: string
+        reason:
+          type: string
+          enum:
+            - ended
+            - user
+            - background
+            - viewer_switched_experience
+            - seek
+            - error
+            - unload
+            - loop
+            - inactivity
+            - other
+        context:
+          type: object
+          properties:
+            category_id:
+              type: string
+            place_id:
+              type: string
+            destination_id:
+              type: string
+        error:
+          type: object
+          properties:
+            type:
+              type: string
+            code:
+              type: string
+            message:
+              type: string
+            fatal:
+              type: boolean
+        engagement:
+          type: object
+          required: [action]
+          properties:
+            action:
+              type: string
+              enum: [like, unlike, share, save, unsave, comment, reaction]
+            value:
+              type: string
+            has_text:
+              type: boolean
+    BatchRequest:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Event'
+    BatchResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        schema_version:
+          type: integer
+        received:
+          type: integer
+        accepted:
+          type: integer
+        duplicates:
+          type: integer
+        rejected:
+          type: integer
+        rejected_reasons:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+    Report:
+      type: object
+      description: |
+        Aggregated analytics. Creator reports carry the same shape but only the
+        selected videographer's Experiences and events.
+      properties:
+        schema_version:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+        abandon_after_seconds:
+          type: integer
+        range:
+          type: object
+          properties:
+            label:
+              type: string
+            from:
+              type: [string, 'null']
+            to:
+              type: string
+        filters:
+          type: object
+          properties:
+            videographer_id:
+              type: string
+            platform:
+              type: string
+            category:
+              type: string
+            place:
+              type: string
+            destination:
+              type: string
+            music:
+              type: string
+        filter_options:
+          type: object
+          properties:
+            categories:
+              type: array
+              items:
+                type: string
+            places:
+              type: array
+              items:
+                type: string
+            destinations:
+              type: array
+              items:
+                type: string
+        event_count:
+          type: integer
+        view_count:
+          type: integer
+        views_in_range:
+          type: integer
+        overview:
+          $ref: '#/components/schemas/Metrics'
+        funnel:
+          type: array
+          items:
+            type: object
+            properties:
+              threshold:
+                type: number
+              views:
+                type: integer
+              percent:
+                type: number
+        experiences:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperienceMetrics'
+        daily:
+          type: array
+          items:
+            type: object
+        platforms:
+          type: array
+          items:
+            type: object
+        categories:
+          type: array
+          items:
+            type: object
+        places:
+          type: array
+          items:
+            type: object
+        destinations:
+          type: array
+          items:
+            type: object
+        errors:
+          type: array
+          items:
+            type: object
+        recent:
+          type: array
+          items:
+            type: object
+    Metrics:
+      type: object
+      properties:
+        starts:
+          type: integer
+        completed_views:
+          type: integer
+        completion_percent:
+          type: number
+        average_watch_seconds:
+          type: number
+        average_watched_percent:
+          type: number
+        replays:
+          type: integer
+        abandoned_views:
+          type: integer
+        abandoned_closed_views:
+          type: integer
+        abandoned_percent:
+          type: number
+        music:
+          type: object
+        quality:
+          type: object
+        engagement:
+          type: object
+    ExperienceMetrics:
+      type: object
+      properties:
+        experience_id:
+          type: string
+        title:
+          type: string
+        category_id:
+          type: string
+        place_id:
+          type: string
+        destination_id:
+          type: string
+        starts:
+          type: integer
+        completed_views:
+          type: integer
+        completion_percent:
+          type: number
+        average_watch_seconds:
+          type: number
+        replays:
+          type: integer
+        abandoned_views:
+          type: integer
+        engagement:
+          type: object
+        quality:
+          type: object
+    Experience:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        duration_seconds:
+          type: number
+        category_id:
+          type: string
+        place_id:
+          type: string
+        destination_id:
+          type: string
+        videographer_id:
+          type: string
+          description: Opaque creator id used by creator-scoped reports.
+        creator_label:
+          type: string
+        video_url:
+          type: string
+        poster_url:
+          type: string
+        summary:
+          type: string
+    Error:
+      type: object
+      properties:
+        error:
+          type: string

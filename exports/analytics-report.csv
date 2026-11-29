@@ -1,0 +1,9 @@
+experience_id,title,duration_seconds,starts,completed_views,completion_rate,total_watch_seconds,average_watch_seconds,average_progress_percent,average_watched_percent,replays,likes,shares,engagement_total,error_events,views_with_errors,failure_rate,abandoned_views,opened_never_played,median_watch_seconds,p90_watch_seconds,stall_views,total_stalls,average_startup_ms
+exp-tokyo-ramen-run,Tokyo Backstreet Ramen Run,10,12,3,0.25,59,4.9,64.3,49.2,5,5,2,12,3,3,0.0833,6,1,3.8,9.7,4,6,1085
+exp-bangkok-street-food,Bangkok Street Food Alley,5.011,7,2,0.2857,11.8,1.7,59.6,33.7,2,3,0,3,3,3,0.2857,3,1,0.6,4.8,1,2,1111
+exp-sydney-harbour,Sydney Harbour Waterfront,10,7,3,0.4286,42.5,6.1,64.9,60.7,2,2,1,4,3,3,0.2857,2,0,6.4,9.7,2,3,916
+exp-bangkok-flower-market,Bangkok Flower Market at Dawn,5.011,6,2,0.3333,19.7,3.3,84.5,65.6,0,2,1,5,1,1,0,4,0,2.6,5,2,3,1089
+exp-kyoto-river-walk,Kyoto River Walk,10,6,2,0.3333,31.9,5.3,71.6,53.2,1,1,0,3,0,0,0,3,0,2.4,9.7,1,1,1235
+exp-lisbon-tram-28,Lisbon Tram 28 Morning,5.011,6,3,0.5,15.9,2.6,66.7,52.9,2,2,1,5,0,0,0,3,2,1.2,5,3,4,1265
+exp-broken-stream-test,Broken Stream (error test),10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+

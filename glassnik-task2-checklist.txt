@@ -1,0 +1,175 @@
+GLASSNIK TASK 2 — CHECKLIST
+==========================
+
+Plain-text companion to "glassnik-task2-checklist.gdoc".
+The .gdoc file is only a Google Docs shortcut and cannot be edited locally;
+copy any lines below into the Google Doc if you want them there too.
+
+Legend: [x] done in this repo · [ ] not started · S/M/L = rough effort
+
+Last updated: 2026-11-28
+
+
+COMPLETED — PHASE 1 (CORE)
+--------------------------
+[x] Event schema, canonical names and legacy aliases
+[x] Privacy allowlist, PII stripping and free-text scrubbing
+[x] One view per experience_started; cumulative watch accounting
+[x] Completion by event or 95% progress + 90% watched
+[x] Replay counting per viewer/session + Experience
+[x] NDJSON store with dedupe across batches and reloads
+[x] Batched client queue (20 events / 8 s), retry, localStorage, sendBeacon
+[x] Deterministic seed, reset, simulate and verify:analytics scripts
+[x] HTTP collector, report API (JSON + CSV), catalogue and health routes
+[x] Minimal player with live event log
+[x] 107-test suite at Phase 1 completion
+
+COMPLETED — PHASE 1.1 (ENHANCEMENTS)
+------------------------------------
+[x] Analytics dashboard at /dashboard (9 KPIs, filters, charts, table, CSV)
+[x] Dashboard route + poster route server tests
+[x] reason enum with "other" fallback and warning
+[x] engagement.value limited to a short token or emoji
+[x] Seven placeholder posters; traversal-safe /assets/* serving
+[x] Player Quick Switch (Next), Simulate Error, poster preview, dashboard link
+[x] 1,000-tick playback performance test (<50 ms budget; measured ≈5 ms)
+[x] docs/data-structures.md (Event, View, Report schemas and examples)
+[x] "Future Integration Dependencies" section in docs/integration.md
+[x] GitHub Actions CI on Node 22 (check, test, seed, verify)
+[x] Suite grows from 107 to 112 passing tests
+
+
+EXPLICITLY OUT OF SCOPE
+-----------------------
+[x] Login / admin UI / multi-tenant auth for a single-user prototype
+[x] Native Android/iOS SDKs before the web schema stabilises
+[x] Frontend framework or bundler (vanilla pages are intentional)
+[x] Real-time streaming analytics (batch reporting is the right scope)
+[x] Third-party analytics/APM SDKs (breaks zero dependencies + privacy story)
+
+
+COMPLETED — PHASE 1.2
+---------------------
+[x] Playback funnel per Experience — watched-time reach at 25/50/75/95%, overall and per Experience
+[x] Abandoned-view classification and closure — 30 minutes idle, no completion/fatal error; startup + 60-second sweeps write `experience_skipped` (`reason=inactivity`); a completion racing a sweep never leaves the view abandoned; "opened but never played" count
+[x] Playback quality — time-to-first-play, stall count/duration, median and p90 watch time
+[x] Music on/off comparison and filter — completion, watch, engagement, observational delta
+[x] Category, place, destination and platform filters on the report and dashboard
+[x] Category, place and destination comparison tables (starts, completion, watch, abandonment, engagement)
+[x] CSV columns for abandonment, median/p90, stalls and startup
+[x] Suite grows from 112 to 125 passing tests (tracker instrumentation, sweeper, startup/restart closure and completion-race regression included)
+
+
+COMPLETED — FINAL (CREATOR + HANDOVER)
+--------------------------------------
+[x] Creator metadata — `videographer_id` and `creator_label` on all 7 Experiences
+[x] `buildReport({ videographerId })` strict scoping of views, experiences, funnel, overview, daily rows, filter options and CSV
+[x] `GET /api/creator/report` — `x-videographer-id` header (wins) or `videographer_id` query, 400 when missing/malformed, empty scoped stats for unknown ids, `all` is not a wildcard
+[x] `POST /api/admin/sweep` — on-demand abandoned-view sweep, gated by ALLOW_ADMIN (403 when disabled)
+[x] Creator Insights at `/creator` — creator selector, range/platform filters, 7 KPIs, funnel, per-Experience table, scoped CSV, nav on all pages
+[x] `createTracker({ persistViewerId: true })` — stable opaque anonymous viewer id across browser sessions, with the privacy trade-off documented
+[x] `docs/mobile-integration-kazi.md` — Android ExoPlayer / iOS AVPlayer handover with lifecycle, batching, queue, quality, privacy and curl checks
+[x] `docs/openapi.yaml` — OpenAPI 3.1 for events, platform/creator reports, catalogue and health
+[x] `npm run evidence` — deterministic seed, test and verification output in `test-evidence/`, full CSV in `exports/analytics-report.csv`
+[x] Suite grows from 125 to 129 passing tests (creator isolation, creator routes, admin sweep gating, persisted viewer id)
+
+
+SUGGESTED ORDER
+---------------
+1. Funnel + median/p90 watch time (done)
+2. Session timeout + abandoned-view sweeper (done)
+3. Category/place/destination comparison tables (done)
+4. Creator-scoped insights (done)
+5. Report cache / pre-aggregation
+6. Consent + retention
+7. OpenAPI + golden-file tests (OpenAPI done; golden-file still open)
+
+
+FUTURE ENHANCEMENTS (BACKLOG)
+=============================
+Open unless marked [x]. Ordered by value for the next revision.
+
+
+1. HIGHEST IMPACT
+-----------------
+[x] Playback funnel per Experience — 25/50/75/95% buckets, stacked bar + table (S)
+    Files: src/shared/metrics.js, web/dashboard.html
+    Done in Phase 1.2: dashboard funnel + per-Experience table, watched-time based.
+[x] Session timeout / abandoned-view sweeper — close views after inactivity,
+    report "opened but never played" (M)
+    Files: src/shared/metrics.js, src/server/server.js, docs
+    Done in Phase 1.2: report-time classification, a startup sweep plus a
+    60-second timer that appends a terminal `experience_skipped`
+    (`reason=inactivity`), and a pre-write re-check so a completion that races
+    the sweep is never counted as abandoned.
+[x] Stable anonymous viewer id (localStorage UUID) so replays survive new
+    sessions; document the trade-off (S)
+    Files: src/client/index.js, docs/integration.md
+    Done: `createTracker({ persistViewerId: true })`, key `glassnik:viewer:v1`.
+[x] Buffering + startup quality — stall count/duration, time-to-first-play,
+    median and p90 watch time instead of averages only (M)
+    Files: src/client/index.js, src/shared/metrics.js, dashboard
+    Done in Phase 1.2: schema fields, tracker instrumentation, report quality block.
+[ ] Report cache or pre-aggregation — dashboard currently rebuilds views from
+    the full NDJSON on every filter change (M)
+    Files: src/server/server.js, src/shared/metrics.js
+
+
+2. BUSINESS ANALYTICS
+---------------------
+[x] Category / place / destination performance (top destinations by starts,
+    completion, watch time) (M)
+    Done in Phase 1.2 as filters; a ranked destination table is still open.
+[x] Music toggle correlation — completion/watch for music_enabled vs not,
+    labelled observational (S)
+    Done in Phase 1.2: music cards, comparison deltas and music filter.
+[ ] Premium / playlist funnel — premium_page_viewed → playlist_started →
+    experience_started → completed (S)
+[ ] Engagement quality — rate per view, likes per 100 views, shares per
+    completion, split by platform/category (S)
+[ ] Error segmentation — by platform, Experience and position bucket;
+    recovered-after-non-fatal-error count (S)
+
+
+3. RELIABILITY AND SCALE
+------------------------
+[ ] Daily NDJSON rotation with a manifest (M)
+[ ] Optional SQLite store via Node's built-in node:sqlite, same addMany
+    interface, NDJSON kept as the dev default (L)
+[ ] Ingest rate limiting per session + 429 with Retry-After; queue depth in
+    /api/health (M)
+[ ] Request ids, structured logs, ingestion-lag counter (no bodies/UAs/IPs) (S)
+[ ] Crash safety — optional fsync, corrupt-line quarantine, startup integrity
+    report (M)
+[ ] Late / out-of-order event policy — define a lateness window and test how a
+    late event changes a previously reported day (M)
+
+
+4. PRIVACY AND COMPLIANCE
+-------------------------
+[ ] Consent gate that suppresses collection until consent; DNT/GPC handling (M)
+[ ] Retention + deletion tooling, e.g. npm run prune -- --days=30 (M)
+[ ] Small-cohort suppression on the dashboard (hide rows below N views) (S)
+[ ] Aggregate, non-PII warning counters so privacy stripping is observable (S)
+[ ] Content-Security-Policy for the HTML pages, hash/nonce for inline script (S)
+
+
+5. PLAYER AND DEMO EXPERIENCE
+-----------------------------
+[ ] Playlist / autoplay-next using playlist_started and experience_skipped (M)
+[ ] Resume from position with resume_from_seconds (schema addition) (M)
+[ ] Richer playback signals — playback rate, muted, fullscreen/PiP,
+    seek direction/count (M)
+[ ] Demo-data scenario presets (binge, background tab, network failure) (S)
+
+
+6. ENGINEERING AND HANDOFF
+--------------------------
+[x] OpenAPI spec for /api/events, /api/report, /api/health (M)
+    Done: docs/openapi.yaml (3.1) also covers /api/creator/report and /api/experiences.
+[ ] Golden-file report test — hash the seeded report JSON (S)
+[ ] Property-based tests for the four metric invariants (M)
+[ ] CI matrix: Node 20/22/24 + a job that curls /dashboard, /api/report, poster (S)
+[ ] Playwright smoke test: play → progress → complete; dashboard filter → KPI (M)
+[ ] docs/event-catalog.md with deprecated aliases and a schema migration policy (S)
+[ ] Optional Dockerfile for the collector (no build step, runtime image only) (S)

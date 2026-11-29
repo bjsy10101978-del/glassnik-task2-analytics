@@ -1,0 +1,30 @@
+npm run verify:analytics
+Generated: 2026-11-28T08:04:37.162Z
+
+
+> glassnik-video-analytics@0.1.0 verify:analytics
+> node scripts/verify-analytics.js
+
+
+Glassnik analytics verification
+Events stored                       284
+Views (starts)                       44
+Completed views                      15
+Completion rate                   34.1%
+Total watch time                 180.9s
+Average view duration              4.1s
+Average % of Experience           51.8%
+Replays                              12
+Engagement actions                   32
+Views with errors                    10
+Failure rate                      11.4%
+
+Per Experience
+  Tokyo Backstreet Ramen Run         starts   12  completed    3  avg  49.2%  replays   5  errors   3
+  Bangkok Street Food Alley          starts    7  completed    2  avg  33.7%  replays   2  errors   3
+  Sydney Harbour Waterfront          starts    7  completed    3  avg  60.7%  replays   2  errors   3
+  Bangkok Flower Market at Dawn      starts    6  completed    2  avg  65.6%  replays   0  errors   1
+  Kyoto River Walk                   starts    6  completed    2  avg  53.2%  replays   1  errors   0
+  Lisbon Tram 28 Morning             starts    6  completed    3  avg  52.9%  replays   2  errors   0
+
+All analytics invariants passed.

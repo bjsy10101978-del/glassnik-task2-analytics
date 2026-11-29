@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glassnik Creator Insights</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #14202b;
+      --muted: #5c6b7a;
+      --line: #dbe3eb;
+      --soft: #f4f7fa;
+      --accent: #1f6f8b;
+      --accent-soft: #8ab6d6;
+      --danger: #a63d40;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: #fbfcfd;
+      line-height: 1.45;
+    }
+    header { padding: 1.25rem 1.5rem .75rem; border-bottom: 1px solid var(--line); background: #fff; }
+    .nav { font-size: .85rem; margin-bottom: .35rem; }
+    .nav a { margin-right: .9rem; color: #134e6f; }
+    .nav a[aria-current="page"] { font-weight: 600; text-decoration: none; }
+    h1 { font-size: 1.35rem; margin: 0 0 .2rem; }
+    .sub { margin: 0; color: var(--muted); font-size: .9rem; }
+    main { padding: 1rem 1.5rem 2.5rem; max-width: 1080px; margin: 0 auto; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end;
+      padding: .85rem 0 .6rem;
+    }
+    .field { display: flex; flex-direction: column; gap: .2rem; font-size: .78rem; color: var(--muted); }
+    select, .button {
+      font: inherit; font-size: .88rem; padding: .38rem .6rem;
+      border: 1px solid #c3ced9; border-radius: 6px; background: #fff; color: inherit;
+    }
+    .button {
+      cursor: pointer; text-decoration: none; display: inline-flex;
+      align-items: center; gap: .35rem; background: var(--accent); color: #fff;
+      border-color: var(--accent); font-weight: 600;
+    }
+    .button:hover { background: #175a72; }
+    .status { margin: 0 0 1rem; font-size: .82rem; color: var(--muted); }
+    .status.error { color: var(--danger); }
+    .kpis {
+      display: grid; gap: .65rem;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      margin-bottom: 1.25rem;
+    }
+    .kpi { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .7rem .8rem; }
+    .kpi-label { margin: 0; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .kpi-value { margin: .25rem 0 .15rem; font-size: 1.4rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .kpi-hint { margin: 0; font-size: .72rem; color: var(--muted); }
+    section { margin-bottom: 1.5rem; }
+    h2 { font-size: 1rem; margin: 0 0 .5rem; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; }
+    .funnel-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem; gap: .6rem; align-items: center; margin-bottom: .55rem; font-size: .82rem; }
+    .funnel-label { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .track { background: var(--soft); border-radius: 4px; height: .85rem; overflow: hidden; }
+    .fill { display: block; height: 100%; background: var(--accent-soft); border-radius: 4px; }
+    .funnel-value { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    th, td { padding: .45rem .6rem; text-align: right; border-bottom: 1px solid #eef2f6; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { background: var(--soft); font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+    td.empty { text-align: center; color: var(--muted); padding: 1rem; }
+    footer { margin-top: 2rem; font-size: .78rem; color: var(--muted); }
+    code { font-size: .78rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Status</a><a href="/player">Player</a><a href="/dashboard">Dashboard</a><a href="/creator" aria-current="page">Creator</a>
+    </nav>
+    <h1>Creator Insights</h1>
+    <p class="sub">Reads <code>GET /api/creator/report</code>. Every number, row and CSV cell is restricted to the
+    selected videographer's Experiences; no platform-wide totals or other creators' data are included.</p>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <label class="field">Creator
+        <select id="creator"><option value="">Loading creators…</option></select>
+      </label>
+      <label class="field">Date range
+        <select id="range">
+          <option value="7d">Last 7 days</option>
+          <option value="30d" selected>Last 30 days</option>
+          <option value="all">All time</option>
+        </select>
+      </label>
+      <label class="field">Platform
+        <select id="platform">
+          <option value="all" selected>All platforms</option>
+          <option value="web">Web</option>
+          <option value="android">Android</option>
+          <option value="ios">iOS</option>
+        </select>
+      </label>
+      <a id="csv" class="button" href="#">Download scoped CSV</a>
+    </div>
+
+    <p id="status" class="status" role="status">Loading…</p>
+
+    <div id="kpis" class="kpis" aria-label="Creator metrics"></div>
+
+    <section>
+      <h2>Playback funnel</h2>
+      <div id="funnel" class="panel"></div>
+    </section>
+
+    <section>
+      <h2>Per-Experience performance</h2>
+      <div class="table-wrap">
+        <table id="experiences">
+          <thead>
+            <tr>
+              <th>Experience</th><th>Views</th><th>Completed</th><th>Completion</th>
+              <th>Avg watch</th><th>Replays</th><th>Likes</th><th>Comments</th><th>Abandoned</th>
+            </tr>
+          </thead>
+          <tbody><tr><td class="empty" colspan="9">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      Prototype note: the selector stands in for verified identity. In production the collector receives
+      <code>videographer_id</code> from auth middleware, not from the browser.
+    </footer>
+  </main>
+
+  <script>
+    'use strict';
+
+    const state = {
+      creatorId: '',
+      range: '30d',
+      platform: 'all',
+      creators: [],
+      report: null
+    };
+
+    const el = (id) => document.getElementById(id);
+    const num = (value) => Number(value ?? 0);
+    const int = (value) => num(value).toLocaleString();
+    const secs = (value) => `${num(value).toFixed(1)}s`;
+    const percent = (value) => `${num(value).toFixed(1)}%`;
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[character]));
+
+    function queryParams(extra = {}) {
+      const params = new URLSearchParams();
+      params.set('videographer_id', state.creatorId);
+      params.set('range', state.range);
+      params.set('platform', state.platform);
+      for (const [key, value] of Object.entries(extra)) params.set(key, value);
+      return params;
+    }
+
+    function syncCsv() {
+      const link = el('csv');
+      if (!state.creatorId) {
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+        return;
+      }
+      link.href = `/api/creator/report?${queryParams({ format: 'csv' })}`;
+      link.removeAttribute('aria-disabled');
+    }
+
+    async function loadCreators() {
+      const status = el('status');
+      const response = await fetch('/api/experiences');
+      if (!response.ok) throw new Error(`experiences request failed (${response.status})`);
+      const body = await response.json();
+      const byId = new Map();
+      for (const exp of body.experiences ?? []) {
+        if (!exp || typeof exp.videographer_id !== 'string') continue;
+        if (!byId.has(exp.videographer_id)) {
+          byId.set(exp.videographer_id, { id: exp.videographer_id, label: exp.creator_label ?? exp.videographer_id });
+        }
+      }
+      state.creators = [...byId.values()].sort((a, b) => a.label.localeCompare(b.label));
+      const select = el('creator');
+      if (state.creators.length === 0) {
+        select.innerHTML = '<option value="">No creators in the catalogue</option>';
+        status.textContent = 'No Experience in the catalogue has a videographer_id yet.';
+        status.classList.add('error');
+        return;
+      }
+      select.innerHTML = state.creators.map((creator) => (
+        `<option value="${escapeHtml(creator.id)}">${escapeHtml(creator.label)}</option>`
+      )).join('');
+      state.creatorId = state.creators[0].id;
+      select.value = state.creatorId;
+    }
+
+    async function load() {
+      const status = el('status');
+      syncCsv();
+      if (!state.creatorId) return;
+      status.textContent = 'Loading creator report…';
+      status.classList.remove('error');
+      try {
+        const response = await fetch(`/api/creator/report?${queryParams()}`);
+        if (!response.ok) throw new Error(`creator report failed (${response.status})`);
+        state.report = await response.json();
+        render();
+        const report = state.report;
+        const creator = state.creators.find((item) => item.id === state.creatorId);
+        status.textContent = [
+          `${creator?.label ?? state.creatorId} (${state.creatorId})`,
+          `range: ${report.range.label}`,
+          `platform: ${report.filters.platform}`,
+          `${int(report.overview.starts)} views`,
+          `${int(report.event_count)} scoped events`
+        ].join(' · ');
+      } catch (error) {
+        status.textContent = `Could not load the creator report: ${error.message}`;
+        status.classList.add('error');
+      }
+    }
+
+    function render() {
+      renderKpis();
+      renderFunnel();
+      renderExperiences();
+    }
+
+    function renderKpis() {
+      const overview = state.report.overview ?? {};
+      const engagement = overview.engagement ?? {};
+      const byAction = engagement.by_action ?? {};
+      const cards = [
+        ['Views', int(overview.starts), 'started views'],
+        ['Likes', int(byAction.like), 'engagement events'],
+        ['Comments', int(byAction.comment), 'text never stored'],
+        ['Avg Watch Time', secs(overview.average_watch_seconds), `${percent(overview.average_watched_percent)} watched`],
+        ['Completion Rate', percent(overview.completion_percent), `${int(overview.completed_views)} completed`],
+        ['Replays', int(overview.replays), 'extra views'],
+        ['Abandonment', percent(overview.abandoned_percent), `${int(overview.abandoned_views)} abandoned`]
+      ];
+      el('kpis').innerHTML = cards.map(([label, value, hint]) => `
+        <article class="kpi">
+          <p class="kpi-label">${escapeHtml(label)}</p>
+          <p class="kpi-value">${escapeHtml(value)}</p>
+          <p class="kpi-hint">${escapeHtml(hint)}</p>
+        </article>`).join('');
+    }
+
+    function renderFunnel() {
+      const rows = state.report.funnel ?? [];
+      const starts = num(state.report.overview?.starts);
+      if (rows.length === 0) {
+        el('funnel').innerHTML = '<p class="status">No funnel data in range.</p>';
+        return;
+      }
+      el('funnel').innerHTML = rows.map((row) => {
+        const width = starts ? Math.min(100, (num(row.views) / starts) * 100) : 0;
+        return `
+          <div class="funnel-row">
+            <span class="funnel-label">${escapeHtml(row.threshold)}%</span>
+            <span class="track"><span class="fill" style="width:${width.toFixed(1)}%"></span></span>
+            <span class="funnel-value">${int(row.views)} · ${percent(row.percent)}</span>
+          </div>`;
+      }).join('');
+    }
+
+    function renderExperiences() {
+      const tbody = el('experiences').querySelector('tbody');
+      const rows = (state.report.experiences ?? []).filter((row) => num(row.starts) > 0);
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td class="empty" colspan="9">No views for this creator in range.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((row) => {
+        const byAction = row.engagement?.by_action ?? {};
+        return `
+          <tr>
+            <td>${escapeHtml(row.title ?? row.experience_id)}</td>
+            <td>${int(row.starts)}</td>
+            <td>${int(row.completed_views)}</td>
+            <td>${percent(row.completion_percent)}</td>
+            <td>${secs(row.average_watch_seconds)}</td>
+            <td>${int(row.replays)}</td>
+            <td>${int(byAction.like)}</td>
+            <td>${int(byAction.comment)}</td>
+            <td>${int(row.abandoned_views)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    el('creator').addEventListener('change', (event) => {
+      state.creatorId = event.target.value;
+      void load();
+    });
+    el('range').addEventListener('change', (event) => {
+      state.range = event.target.value;
+      void load();
+    });
+    el('platform').addEventListener('change', (event) => {
+      state.platform = event.target.value;
+      void load();
+    });
+
+    loadCreators().then(load).catch((error) => {
+      const status = el('status');
+      status.textContent = `Could not load creators: ${error.message}`;
+      status.classList.add('error');
+    });
+  </script>
+</body>
+</html>

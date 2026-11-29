@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+data/events.ndjson
+data/*.tmp
+data/.initialized
+*.log
+coverage/
+.env
+.env.*
+!.env.example
+
+# Google Drive shortcut files (not source)
+*.gdoc

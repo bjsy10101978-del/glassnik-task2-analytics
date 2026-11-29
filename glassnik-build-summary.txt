@@ -1,0 +1,604 @@
+================================================================================
+GLASSNIK VIDEO ANALYTICS - BUILD SUMMARY
+================================================================================
+Last updated : 28 November 2026
+Project folder: Google Drive / My Drive / glassnik project 2
+Runtime      : Node.js >= 20.11 (developed on Node 26)
+Dependencies : none (zero third-party packages)
+Build step   : none (native ES modules, run directly with Node)
+Status       : Task 2 complete; 129/129 automated tests passing
+
+
+--------------------------------------------------------------------------------
+1. WHAT THIS PROJECT IS
+--------------------------------------------------------------------------------
+A standalone viewing-events and analytics prototype for Glassnik "Experiences"
+(Glassnik's word for a video). It proves the full measurement path:
+
+  browser / mobile player
+        -> typed viewing events
+        -> HTTP collector with validation, privacy scrubbing and deduplication
+        -> append-only local store
+        -> analytics engine
+        -> dashboard, creator dashboard and CSV export
+
+It also contains a complete integration contract for Kazi's Android (ExoPlayer)
+and iOS (AVPlayer) work, so the mobile apps can emit the same events as the web
+player without changing the backend.
+
+The project is deliberately self-contained: no database server, no framework,
+no bundler and no npm dependencies. It runs from a folder with `node` alone.
+
+
+--------------------------------------------------------------------------------
+2. AT A GLANCE
+--------------------------------------------------------------------------------
+Experiences in catalogue : 7 (plus 3 demo video files)
+Creators in demo data    : 3 (Creator A, B and C)
+Canonical event types    : 16
+HTTP endpoints           : 5 analytics/API + 3 admin + 4 HTML pages
+Automated tests          : 129 in 9 test files
+Test runtime             : about 2.5-5 seconds (serial execution)
+Evidence bundle runtime  : about 10 seconds end to end
+Source + docs + tests    : about 11,400 lines
+Data store               : data/events.ndjson (append-only JSON Lines)
+Catalogue                : data/experiences.json
+Seed size                : 284 events, 44 views, 15 completions (34.1%)
+
+
+--------------------------------------------------------------------------------
+3. HOW TO RUN IT
+--------------------------------------------------------------------------------
+All commands run from the project root:
+
+  cd "$HOME/Google Drive/My Drive/glassnik project 2"
+
+  npm start                 # collector on http://127.0.0.1:4173
+  npm run dev               # same, with Node --watch
+  npm run seed              # deterministic 24-session demo data
+  npm run reset             # truncate the event store
+  npm run simulate          # send one scripted session through the API
+  npm run verify:analytics  # assert the metric invariants
+  npm test                  # 129 tests, serial
+  npm run check             # node --check on all runtime scripts
+  npm run evidence          # seed + test + verify + evidence files
+
+Useful environment variables (see .env.example):
+
+  PORT=4173                 # collector port (default 4173)
+  HOST=127.0.0.1            # bind address
+  DATA_DIR=./data           # store/catalogue directory
+  AUTO_SEED=true            # seed automatically when the store is empty
+  ALLOW_ADMIN=true          # enables /api/admin/seed, /reset and /sweep
+  ABANDON_AFTER_MS=1800000  # 30-minute abandonment timeout
+  SWEEP_INTERVAL_MS=60000   # automatic stale-view sweep interval
+  CORS_ORIGIN=*             # prototype CORS policy
+  NODE_ENV=production       # disables /src/** and the /player page
+
+Pages:
+
+  http://127.0.0.1:4173/            status page and counts
+  http://127.0.0.1:4173/player      minimal reference player with tracking
+  http://127.0.0.1:4173/dashboard   full analytics dashboard
+  http://127.0.0.1:4173/creator     Creator Insights dashboard
+
+
+--------------------------------------------------------------------------------
+4. ARCHITECTURE AND FILE MAP
+--------------------------------------------------------------------------------
+Request flow:
+
+  web/player.html
+    -> src/client/index.js        tracker: DOM events -> canonical events
+       src/client/playback-meter.js  watched-seconds / stall / seek accounting
+       src/client/event-queue.js     batching, retry and localStorage persistence
+    -> POST /api/events
+    -> src/server/server.js       routing, limits, static pages
+       src/shared/event-schema.js validation, privacy allowlist, dedupe keys
+       src/server/store.js        append-only NDJSON store + in-memory view
+    -> GET /api/report            platform report (JSON or CSV)
+       GET /api/creator/report    creator-scoped report
+    -> src/shared/metrics.js      views, funnel, engagement, quality, daily rows
+    -> web/dashboard.html         platform dashboard
+       web/creator.html           creator dashboard
+
+Server (src/server)
+  server.js       694 lines. HTTP server, routes, pages, CSV responses, static
+                  file guards, startup sweep and periodic sweep timer.
+  store.js        169 lines. Loads/appends NDJSON, deduplicates by event_id,
+                  serialises writes and exposes a snapshot.
+  demo-data.js    366 lines. Deterministic 24-session generator with varied
+                  platforms, completion depths, replays, engagement and errors.
+
+Shared (src/shared)
+  event-schema.js 705 lines. 16 event names, field validation, ID and enum
+                  rules, free-text scrubbing, catalogue fallbacks, batch parsing.
+  metrics.js      983 lines. The analytics engine: views, watch time,
+                  completion, abandonment, replay, engagement, errors, funnel,
+                  quality, daily rows, comparisons, creator scoping and CSV.
+
+Client (src/client)
+  index.js        691 lines. createTracker(), attachVideo(), experience
+                  resolution, event emission, dedupe windows, viewer/session
+                  IDs, pagehide/visibility flushing.
+  event-queue.js  247 lines. 20-event / 8-second batching, 3 retries with
+                  1/2/4-second backoff, localStorage persistence, sendBeacon.
+  playback-meter.js 138 lines. Only counts media actually played; ignores
+                  paused, buffered and seeked-over time.
+
+Pages (web)
+  player.html     237 lines. Demo player with Experience and platform selectors.
+  dashboard.html  701 lines. Platform KPIs, funnel, quality, comparison, CSV.
+  creator.html    322 lines. Creator selector, KPIs, funnel, per-Experience table.
+
+Scripts (scripts)
+  seed-demo.js        writes the deterministic catalogue and events.
+  reset-data.js       clears the event store.
+  simulate-session.js drives one scripted playback through the HTTP API.
+  verify-analytics.js asserts the analytics invariants and prints a summary.
+  generate-evidence.js runs seed -> test -> verify, then writes the evidence
+                      bundle and the all-time CSV.
+
+Data and output
+  data/experiences.json   catalogue, ownership metadata and display details.
+  data/events.ndjson      append-only event log.
+  exports/analytics-report.csv  per-Experience all-time CSV.
+  test-evidence/npm-test-results.txt    captured npm test output.
+  test-evidence/verify-analytics.txt    captured verification output.
+  public/media/*.mp4      three small demo videos.
+
+Documentation
+  README.md                    770 lines: quick start, architecture, event
+                               model, metric rules, API, testing, limitations.
+  docs/data-structures.md      706 lines: event, catalogue and report schemas.
+  docs/integration.md          265 lines: embedding, auth injection, viewer id.
+  docs/mobile-integration-kazi.md 375 lines: Android/iOS contract.
+  docs/openapi.yaml            605 lines: OpenAPI 3.1, five paths.
+  docs/GEMINI-HANDOFF.md       435 lines: implementation-level handover.
+  glassnik-task2-checklist.txt 9 KB checklist of Task 1/2 requirements.
+
+Tests (tests)
+  9 test files plus helpers.js:
+  schema, store, metrics, server, tracker, video adapter, event queue,
+  playback meter and demo data.
+
+
+--------------------------------------------------------------------------------
+5. EVENT MODEL
+--------------------------------------------------------------------------------
+Canonical event types (16):
+
+  Playback
+    experience_started       a playback/view begins
+    experience_progress      position and cumulative watch heartbeat
+    experience_completed     playback reached the completion threshold
+    experience_replayed      a replay/loop started (new view)
+    experience_paused        pause, including background pauses
+    experience_resumed       resume after a pause
+    experience_error         media or playback failure
+    experience_engagement    like/unlike/share/save/unsave/comment
+    experience_skipped       skipped before meaningful playback
+
+  Navigation
+    category_selected, place_selected, destination_selected,
+    music_enabled, music_disabled, playlist_started, premium_page_viewed
+
+Transport and limits
+  POST /api/events accepts one event, an array, or { "events": [...] }.
+  Maximum 200 events and 512 KB per request.
+  Each event is validated independently; one bad event does not discard a
+  valid batch. Accepted and duplicate events return 202; if every event is
+  rejected the response is 422.
+
+Identity and privacy
+  viewer_id, session_id, view_id, experience_id and event_id are opaque IDs
+  matching [A-Za-z0-9._:-]+ (up to 128 characters).
+  Events are rebuilt from a field allowlist, not by deleting keys from input.
+  Free text is scrubbed of emails, phone numbers, IPs, card-like numbers,
+  URLs with query strings and JavaScript stack frames.
+  Comment text is never stored; only the fact that text existed is kept.
+  No names, emails, device advertising IDs, GPS or precise location.
+
+Deduplication
+  event_id is the dedupe key, with a bounded window; retries are safe and
+  return duplicates instead of double-counting.
+
+Client queue
+  20 events or 8 seconds per batch, 3 retries (1/2/4 seconds), durable
+  localStorage queue, flush on pagehide/visibility change via sendBeacon.
+  Optional persistViewerId stores viewer-<uuid> under glassnik:viewer:v1.
+
+
+--------------------------------------------------------------------------------
+6. ANALYTICS RULES
+--------------------------------------------------------------------------------
+A "view" is one playback of one Experience, derived from experience_started.
+A replay creates a new view; replay totals count the extra views.
+
+Watch time
+  Uses the maximum cumulative watch_duration_seconds reported for a view.
+  Heartbeats are never summed, and completion never invents watch time.
+  Paused, buffered and seeked-over time is excluded by the playback meter.
+
+Completion and abandonment
+  Completion is based on the highest reported progress against duration.
+  The default completion threshold and the 30-minute inactivity timeout are
+  centralised in the metrics engine.
+  Completion always wins: a view that completed is never marked abandoned,
+  even if a sweep or a late heartbeat races with it.
+  Stale views are swept at startup, on a 60-second timer, and on demand via
+  POST /api/admin/sweep.
+
+Report contents
+  Overview: starts, unique sessions/viewers, returning viewers, completed,
+  completion %, average watch, average watched %, total watch, replays,
+  engagement by action, error views, fatal error rate, abandonment.
+  Funnel: 25/50/75/100 percent thresholds with counts and percentages.
+  Experiences: per-Experience rows, including zero-view Experiences.
+  Daily: date-bucketed starts/completions for the selected range.
+  Platforms, categories, places, destinations and music comparisons.
+  Errors by type.
+  Recent events (bounded by recent_limit).
+  Filter options for category, place and destination.
+  event_count and view_count.
+
+Filters and ranges
+  range=24h|7d|30d|90d|all, or from/to ISO timestamps.
+  platform, category, place, destination, music=on|off.
+  format=csv returns the per-Experience table.
+  All filters are applied before rows and totals are computed.
+
+Playback quality
+  time_to_first_play_ms (startup), stall_count, buffering_seconds and fatal
+  errors are carried on playback events and aggregated in the report.
+
+Creator scoping
+  buildReport({ videographerId }) first restricts the catalogue to that
+  creator's Experiences, then derives reportEvents from those Experience IDs.
+  Views, events, overview, funnel, daily rows, comparisons, filter options,
+  recent events, CSV and event_count are therefore all scoped.
+  There is no "all" wildcard at this layer: any non-empty creator id scopes
+  strictly, and "all" matches no creator and returns empty statistics.
+
+
+--------------------------------------------------------------------------------
+7. COLLECTOR API
+--------------------------------------------------------------------------------
+POST /api/events
+  Body: one event, an array of events, or { events: [...] }; <= 200 events,
+  <= 512 KB. Responses:
+    202  at least one event accepted or recognised as a duplicate
+    400  invalid JSON or more than 200 events
+    413  body larger than 512 KB
+    415  wrong Content-Type
+    422  every event rejected (details per event)
+    405  wrong method
+
+GET /api/report
+  Platform report as JSON, or CSV with format=csv. Filters as above.
+  405 for non-GET.
+
+GET /api/creator/report
+  Creator-scoped report. The creator id comes from the x-videographer-id
+  header (intended for verified auth middleware) or the videographer_id query
+  parameter. The header wins when both are present, so a browser cannot
+  override the scope chosen by middleware. 400 when missing or malformed;
+  unknown ids and the literal "all" return empty, zeroed statistics.
+  Supports the same filters and format=csv.
+
+GET /api/experiences
+  The catalogue, including videographer_id and creator_label.
+
+GET /api/health
+  ok, schema_version, stored events, uptime, admin_enabled,
+  max_batch_events, abandon_after_seconds, swept_views, last_swept_at.
+
+POST /api/admin/seed    { sessions?, seed?, reset? }
+POST /api/admin/reset   truncate the store
+POST /api/admin/sweep   run the abandoned-view sweep now
+  All three return 403 when ALLOW_ADMIN is disabled.
+
+HTML
+  /            status page with counts and links
+  /player      reference player with the web tracker attached
+  /dashboard   platform analytics dashboard
+  /creator     Creator Insights dashboard
+  /assets/*    poster assets, traversal-guarded
+  /src/**      client source, disabled when NODE_ENV=production
+
+
+--------------------------------------------------------------------------------
+8. CREATOR INSIGHTS
+--------------------------------------------------------------------------------
+Each Experience carries two ownership fields in data/experiences.json:
+
+  videographer_id   the stable creator key used for scoping
+  creator_label     the human-readable name shown in the UI
+
+Demo ownership:
+
+  Creator A (vid-creator-01)
+    exp-tokyo-ramen-run       Tokyo Backstreet Ramen Run
+    exp-kyoto-river-walk      Kyoto River Walk
+    exp-broken-stream-test    Broken Stream (error test)
+
+  Creator B (vid-creator-02)
+    exp-bangkok-street-food   Bangkok Street Food Alley
+    exp-bangkok-flower-market Bangkok Flower Market at Dawn
+
+  Creator C (vid-creator-03)
+    exp-lisbon-tram-28        Lisbon Tram 28 Morning
+    exp-sydney-harbour        Sydney Harbour Waterfront
+
+Creator page (/creator)
+  Creator selector populated from the catalogue.
+  Range (24h/7d/30d/90d/all) and platform filters.
+  Seven KPI cards: Views, Likes, Comments, Avg Watch Time, Completion Rate,
+  Replays and Abandonment.
+  Completion/watch funnel with counts and percentages.
+  Per-Experience table: starts, completions, completion %, average watch,
+  replays, likes, comments, abandoned.
+  Scoped CSV download for the current creator and filters.
+
+Isolation guarantees
+  A creator report cannot see another creator's views, events, Experiences,
+  filter values, daily rows, recent events or CSV rows.
+  Unknown creators get an empty catalogue scope and zeroed totals.
+  This was verified live with three non-overlapping scopes.
+
+Current seeded split (all-time, after startup sweep):
+  Creator A: 18 views, 108 events, 3 Experiences
+  Creator B: 13 views,  80 events, 2 Experiences
+  Creator C: 13 views,  78 events, 2 Experiences
+
+
+--------------------------------------------------------------------------------
+9. WEB CLIENT
+--------------------------------------------------------------------------------
+src/client/index.js exposes:
+
+  createTracker({ ... })     creates the tracker and event queue
+  attachVideo(video, opts)   binds a media element to an Experience
+  tracker.track(...)         records explicit engagement/navigation events
+  tracker.detach()           removes every listener and stops sending
+
+Features:
+  - Experience id can be a string or a resolver function.
+  - One view_id per playback; a new view on replay/loop.
+  - Fresh view after the 30-minute inactivity timeout.
+  - Cumulative watch time, position, duration and progress.
+  - Startup time, stall count and buffering seconds.
+  - Background pauses reported with reason "background".
+  - Dedupe windows for progress and repeated errors.
+  - Pagehide/visibilitychange flush using sendBeacon.
+  - Optional persistent anonymous viewer id (opt-in).
+  - Source changes are detected; attaching is idempotent.
+
+Player page demonstrates all of this against the three demo videos, with
+Experience and platform selectors and live status text.
+
+
+--------------------------------------------------------------------------------
+10. DEMO DATA AND SEED NUMBERS
+--------------------------------------------------------------------------------
+The seed is deterministic (`npm run seed`, default seed 20261124):
+
+  events            284
+  views              44
+  completed          15  (34.1% completion)
+  replays            12
+  engagement         32
+  error views        10
+  total watch       180.9 seconds
+  average duration    4.1 seconds (51.8% of the Experience)
+  failure rate       11.4% of views
+
+The demo generator varies platform, completion depth, replay, engagement,
+music state and error outcomes so every dashboard panel has meaningful data.
+On a fresh server start the automatic sweep also closes stale demo views; the
+health endpoint then reports the closed views (for example 21) and the store
+contains the closure events as well (305 events after that sweep).
+
+
+--------------------------------------------------------------------------------
+11. TESTING AND EVIDENCE
+--------------------------------------------------------------------------------
+129 tests in 9 files cover:
+
+  schema          event names, validation, privacy scrubbing, batch limits
+  store           append/load, dedupe, serialised writes, corruption handling
+  metrics         views, watch, completion, abandonment races, funnel,
+                  engagement, quality, daily rows, filters, creator isolation
+  server          routes, status codes, CSV, pages, admin gating, creator
+                  scoping, header precedence, unknown/malformed creator ids
+  tracker         full playback lifecycle, backgrounding, loops, seeks,
+                  errors, source changes, attach/detach, persisted viewer id
+  video adapter   metadata/duration handling and catalogue fallback
+  event queue     batching, retry/backoff, persistence, sendBeacon flushing
+  playback meter  watch-time accounting, stalls, seeks, pause/resume
+  demo data       determinism, variety and valid generated events
+
+Test execution
+  `npm test` runs `node --test --test-concurrency=1`. Files run serially so
+  the wall-clock 1,000-tick performance test is not distorted by other suites
+  competing for CPU. The assertion itself is unchanged (under 50 ms).
+  Observed after stabilisation: 6.2-15.9 ms across six consecutive runs.
+
+Evidence command
+  `npm run evidence` runs, in order:
+    1. npm run seed
+    2. npm test
+    3. npm run verify:analytics
+    4. writes the evidence files and the CSV
+  Any failing step aborts with that command's exit code.
+
+Outputs:
+  test-evidence/npm-test-results.txt   full test output (129/129)
+  test-evidence/verify-analytics.txt   invariant verification output
+  exports/analytics-report.csv         per-Experience all-time CSV (7 rows)
+
+Latest verification: check clean, 129/129 passing, evidence exit 0 twice,
+OpenAPI parses as 3.1.0 with all five documented paths.
+
+
+--------------------------------------------------------------------------------
+12. MOBILE HANDOVER (KAZI)
+--------------------------------------------------------------------------------
+docs/mobile-integration-kazi.md is the Android/iOS contract:
+
+  - Endpoint, headers, envelope, limits and all status codes.
+  - Retry/backoff guidance: retry network, timeout, 429 and 5xx; treat other
+    4xx as terminal; reuse event IDs.
+  - Full event lifecycle table: start, progress, pause, resume, seek, replay,
+    complete, error, background, engagement.
+  - Fresh view_id rules and the 30-minute inactivity timeout.
+  - Cumulative watch-time rules that exclude pauses, buffering and seeks.
+  - Playback quality fields: time_to_first_play_ms, stall_count,
+    buffering_seconds, fatal error type.
+  - Privacy guardrails: opaque IDs only; no names, emails, advertising IDs,
+    GPS or comment text.
+  - Platform mapping table for ExoPlayer and AVPlayer (start, first frame,
+    progress, stall, pause/background, seek, end/loop, final flush).
+  - Copy-paste JSON examples, curl status checks and a definition of done.
+
+docs/openapi.yaml is a machine-readable OpenAPI 3.1 description of:
+
+  POST /api/events
+  GET  /api/report
+  GET  /api/creator/report
+  GET  /api/experiences
+  GET  /api/health
+
+It documents schemas, filters, CSV responses, batch limits, error responses
+and the creator header/query precedence.
+
+
+--------------------------------------------------------------------------------
+13. LATEST HARDENING PASS (28 NOVEMBER 2026)
+--------------------------------------------------------------------------------
+A fresh-eyes review of the creator work found and fixed:
+
+  1. "all" scope leak
+     /api/creator/report?videographer_id=all previously returned platform-wide
+     totals because the metrics layer interpreted "all" as "no scope".
+     Any non-empty creator id is now strict; "all" returns empty statistics.
+
+  2. Header/query precedence
+     The verified x-videographer-id header now wins over a conflicting
+     videographer_id query parameter, so browser input cannot widen or change
+     the scope chosen by auth middleware.
+
+  3. Malformed creator ids
+     Creator ids are validated as opaque [A-Za-z0-9._:-]+ strings up to 128
+     characters; anything else returns 400.
+
+  4. Startup banner
+     Startup now lists /api/creator/report and all four pages.
+
+  5. Test stability
+     Test files run serially, stabilising the wall-clock performance test
+     without weakening its 50 ms assertion.
+
+  6. Simplification
+     One sendReport() helper now serves both report endpoints instead of two
+     duplicated JSON/CSV branches.
+
+  7. Documentation
+     README, data-structures, integration, OpenAPI, GEMINI handoff and the
+     checklist now state the header precedence, opaque-id validation and the
+     fact that "all" is not a wildcard.
+
+Live checks after the fix:
+  /api/creator/report?videographer_id=all          0 views, 0 events
+  header creator-01 + query creator-02             creator-01 wins
+  videographer_id=not opaque                       400
+  Creator A / B / C                                 18 / 13 / 13 views
+  /creator                                          200
+
+
+--------------------------------------------------------------------------------
+14. KNOWN LIMITATIONS AND PRODUCTION GAPS
+--------------------------------------------------------------------------------
+These are deliberate prototype boundaries, not hidden behaviour:
+
+1. Authorization is prototype-level.
+   x-videographer-id is trusted from the caller. CORS is "*", and
+   /api/experiences exposes every creator id and label. The /creator selector
+   is unrestricted. Production must resolve the creator from a verified
+   session/JWT and inject the header server-side, and must ignore client query
+   values.
+
+2. Admin endpoints are enabled by default.
+   ALLOW_ADMIN defaults to true, so seed/reset/sweep are open on the demo URL.
+   Set ALLOW_ADMIN=false before sharing a public link, or put auth in front.
+
+3. Storage is single-process NDJSON.
+   Good for a prototype and easy to inspect, but not suitable for multiple
+   server instances, high write volume or concurrent processes. A production
+   deployment needs a real database.
+
+4. Mobile integration is specified, not executed.
+   The ExoPlayer/AVPlayer mapping is guidance; there is no sample SDK module
+   and no device test in this folder.
+
+5. OpenAPI is not contract-tested.
+   The YAML parses and matches the implemented routes, but no automated test
+   validates live responses against the schemas. Conditional event rules
+   (engagement requires an action, progress requires position, etc.) are
+   documented rather than encoded with if/then.
+
+6. CSV is per-Experience.
+   `format=csv` exports the Experience table, not raw events or a multi-sheet
+   workbook.
+
+7. Persistent viewer ids are a privacy trade-off.
+   persistViewerId creates a stable anonymous id across browser sessions.
+   There is no consent UI or TTL; clearing the localStorage key resets it.
+
+8. The creator page is a prototype selector.
+   It hides zero-view Experiences and is not scoped to a signed-in creator.
+
+9. Platform reports show filters.videographer_id = "all" when unscoped,
+   while the creator endpoint treats "all" literally. The docs warn against
+   round-tripping that value, but it remains a small API papercut.
+
+10. No Git repository exists in this folder.
+    The source is delivered as files in Google Drive. A GitHub URL for the
+    handover messages must come from uploading the folder to a repository.
+
+
+--------------------------------------------------------------------------------
+15. SUGGESTED NEXT WORK
+--------------------------------------------------------------------------------
+  1. Put the collector behind real authentication and derive creator scope
+     from the session; remove the public creator selector.
+  2. Replace the NDJSON store with a database, or add a single-writer service,
+     before any multi-instance deployment.
+  3. Add a mobile SDK sample (Kotlin/Swift) that implements the documented
+     lifecycle and queue, then test it on a device.
+  4. Add contract tests that validate live API responses against
+     docs/openapi.yaml.
+  5. Add an event-level export if the business needs raw data, in addition to
+     the per-Experience CSV.
+  6. Add consent/retention controls for persistent viewer ids.
+  7. Add CI (check + tests + evidence) and a tagged release for the handover.
+
+
+--------------------------------------------------------------------------------
+16. QUICK REFERENCE
+--------------------------------------------------------------------------------
+  Live demo (local)   http://127.0.0.1:4173
+  Status              http://127.0.0.1:4173/
+  Player              http://127.0.0.1:4173/player
+  Dashboard           http://127.0.0.1:4173/dashboard
+  Creator Insights    http://127.0.0.1:4173/creator
+  Health              http://127.0.0.1:4173/api/health
+  Creator API         http://127.0.0.1:4173/api/creator/report?videographer_id=vid-creator-01
+
+  Full test run       npm test
+  Full evidence       npm run evidence
+  Reset demo data     npm run reset && npm run seed
+
+================================================================================
+END OF BUILD SUMMARY
+================================================================================

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "exp-bangkok-flower-market",
+    "title": "Bangkok Flower Market at Dawn",
+    "duration_seconds": 5.011,
+    "category_id": "markets",
+    "place_id": "bangkok",
+    "destination_id": "thailand",
+    "video_url": "/media/flower.mp4",
+    "poster_url": "/assets/posters/market.svg",
+    "summary": "Sample Eye-POV experience used for analytics testing.",
+    "videographer_id": "vid-creator-02",
+    "creator_label": "Creator B"
+  },
+  {
+    "id": "exp-bangkok-street-food",
+    "title": "Bangkok Street Food Alley",
+    "duration_seconds": 5.011,
+    "category_id": "dining",
+    "place_id": "bangkok",
+    "destination_id": "thailand",
+    "video_url": "/media/flower.mp4",
+    "poster_url": "/assets/posters/food.svg",
+    "summary": "Second experience in the same place, different category.",
+    "videographer_id": "vid-creator-02",
+    "creator_label": "Creator B"
+  },
+  {
+    "id": "exp-tokyo-ramen-run",
+    "title": "Tokyo Backstreet Ramen Run",
+    "duration_seconds": 10,
+    "category_id": "dining",
+    "place_id": "tokyo",
+    "destination_id": "japan",
+    "video_url": "/media/big-buck-bunny.mp4",
+    "poster_url": "/assets/posters/city.svg",
+    "summary": "Ten-second sample clip for completion and replay tests.",
+    "videographer_id": "vid-creator-01",
+    "creator_label": "Creator A"
+  },
+  {
+    "id": "exp-kyoto-river-walk",
+    "title": "Kyoto River Walk",
+    "duration_seconds": 10,
+    "category_id": "walking",
+    "place_id": "kyoto",
+    "destination_id": "japan",
+    "video_url": "/media/sintel.mp4",
+    "poster_url": "/assets/posters/river.svg",
+    "summary": "Used to test viewers switching between Experiences.",
+    "videographer_id": "vid-creator-01",
+    "creator_label": "Creator A"
+  },
+  {
+    "id": "exp-lisbon-tram-28",
+    "title": "Lisbon Tram 28 Morning",
+    "duration_seconds": 5.011,
+    "category_id": "walking",
+    "place_id": "lisbon",
+    "destination_id": "portugal",
+    "video_url": "/media/flower.mp4",
+    "poster_url": "/assets/posters/tram.svg",
+    "summary": "Same category as Kyoto, different destination.",
+    "videographer_id": "vid-creator-03",
+    "creator_label": "Creator C"
+  },
+  {
+    "id": "exp-sydney-harbour",
+    "title": "Sydney Harbour Waterfront",
+    "duration_seconds": 10,
+    "category_id": "waterfronts",
+    "place_id": "sydney",
+    "destination_id": "australia",
+    "video_url": "/media/sintel.mp4",
+    "poster_url": "/assets/posters/harbour.svg",
+    "summary": "Waterfront sample for partial-view testing.",
+    "videographer_id": "vid-creator-03",
+    "creator_label": "Creator C"
+  },
+  {
+    "id": "exp-broken-stream-test",
+    "title": "Broken Stream (error test)",
+    "duration_seconds": 10,
+    "category_id": "testing",
+    "place_id": "test-lab",
+    "destination_id": "none",
+    "video_url": "/media/this-file-does-not-exist.mp4",
+    "poster_url": "/assets/posters/error.svg",
+    "summary": "Deliberately missing file to demonstrate load-error events.",
+    "videographer_id": "vid-creator-01",
+    "creator_label": "Creator A"
+  }
+]
