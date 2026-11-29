@@ -15,7 +15,7 @@ explicitly rather than assuming it exists.
 
 | Item | Value |
 |---|---|
-| Location | `/Users/bjp1978/Library/CloudStorage/GoogleDrive-bjsy10101978@gmail.com/My Drive/glassnik project 2` (also `~/Google Drive/My Drive/glassnik project 2`) |
+| Location | `/path/to/glassnik project 2` (the repo root; on the author's machine `~/Google Drive/My Drive/glassnik project 2`) |
 | Runtime | Node 26.12 verified; `engines.node: ">=20.11"` |
 | Dependencies | none (`dependencies` / `devDependencies` absent) |
 | Build step | none; ESM in browser via `/src/**` served in development |
