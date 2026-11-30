@@ -28,7 +28,27 @@
       color: inherit;
     }
     button { cursor: pointer; }
-    button:hover { background: #f1f5f9; }
+    button:hover:not(:disabled) { background: #f1f5f9; }
+    button:disabled { opacity: .5; cursor: default; }
+    button.is-active {
+      background: #134e6f;
+      border-color: #134e6f;
+      color: #fff;
+    }
+    button.is-active:hover:not(:disabled) { background: #0f3d57; }
+    .flash { animation: engage-flash .45s ease-out; }
+    @keyframes engage-flash {
+      from { background: #9ec5d9; border-color: #134e6f; }
+      to { background: #fff; }
+    }
+    #engage-status {
+      font-size: .85rem;
+      color: #134e6f;
+      margin: .4rem 0 .1rem;
+      min-height: 1.15em;
+      font-variant-numeric: tabular-nums;
+    }
+    #engage-status[data-tone="warn"] { color: #a4510b; }
     video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; display: block; }
     #status { font-size: .85rem; color: #33475b; margin: .5rem 0; font-variant-numeric: tabular-nums; }
     ol#log {
@@ -79,10 +99,13 @@
     <button type="button" id="music">Toggle music</button>
   </div>
 
+  <p id="engage-status" role="status" aria-live="polite"></p>
+
   <p id="status">Loading experiences…</p>
   <p class="hint">
     Press play, pause, then background this tab: pauses are recorded with
     <code>reason=background</code> instead of <code>user</code>. Tick Loop and let the clip end to see a replay.
+    Likes and comments are recorded per view, so they need playback running first.
   </p>
 
   <ol id="log" aria-live="polite"></ol>
@@ -216,9 +239,67 @@
       setTimeout(refreshStatus, 1200);
     });
 
-    for (const button of document.querySelectorAll('[data-engage]')) {
-      button.addEventListener('click', () => tracker.engage(button.dataset.engage));
+    const engageStatus = document.getElementById('engage-status');
+    const likeButton = document.querySelector('[data-engage="like"]');
+    const unlikeButton = document.querySelector('[data-engage="unlike"]');
+    const commentButton = document.querySelector('[data-engage="comment"]');
+    let liked = false;
+    let engageStatusTimer = null;
+
+    /** @param {string} text @param {'info'|'warn'} [tone] */
+    function showEngage(text, tone) {
+      engageStatus.textContent = text;
+      engageStatus.dataset.tone = tone ?? 'info';
+      clearTimeout(engageStatusTimer);
+      engageStatusTimer = setTimeout(() => {
+        engageStatus.textContent = '';
+        delete engageStatus.dataset.tone;
+      }, 6000);
     }
+
+    /** @param {boolean} next */
+    function setLiked(next) {
+      liked = next;
+      likeButton.classList.toggle('is-active', liked);
+      likeButton.setAttribute('aria-pressed', String(liked));
+      likeButton.disabled = liked;
+      unlikeButton.disabled = !liked;
+    }
+
+    /** @param {HTMLButtonElement} element */
+    function flash(element) {
+      element.classList.remove('flash');
+      void element.offsetWidth;
+      element.classList.add('flash');
+      setTimeout(() => element.classList.remove('flash'), 460);
+    }
+
+    for (const button of document.querySelectorAll('[data-engage]')) {
+      button.addEventListener('click', () => {
+        const action = button.dataset.engage;
+        // The tracker records engagement against the current view, so a click
+        // before playback has nothing to attach to. Say so instead of nothing.
+        if (!tracker.currentViewId) {
+          showEngage('Press play first — likes and comments are recorded per view.', 'warn');
+          return;
+        }
+        tracker.engage(action);
+        if (action === 'like') {
+          setLiked(true);
+          showEngage('Liked — saved to this view.');
+        } else if (action === 'unlike') {
+          setLiked(false);
+          showEngage('Like removed.');
+        } else if (action === 'comment') {
+          flash(button);
+          showEngage('Comment recorded — only the fact it happened is stored, never the text.');
+        } else {
+          flash(button);
+          showEngage(`${action[0].toUpperCase()}${action.slice(1)} recorded.`);
+        }
+      });
+    }
+    setLiked(false);
 
     let musicOn = false;
     const musicButton = document.getElementById('music');
