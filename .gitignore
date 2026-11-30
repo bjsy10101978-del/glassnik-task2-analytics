@@ -11,3 +11,6 @@ coverage/
 
 # Google Drive shortcut files (not source)
 *.gdoc
+
+# Local screenshot staging (originals live in Drive, web copies are in docs/screenshots/)
+/screenshots/

@@ -773,6 +773,30 @@ one report endpoint, different interfaces and permissions in front of it.
 
 ---
 
+## Screenshots
+
+Captured from a local run (`npm run seed` then `npm start`) on 30 November 2026,
+so every number matches the seeded dataset: 305 events, 44 views, 7 Experiences,
+3 creators. Full-resolution originals are not in the repo; these are 1800 px
+web copies.
+
+| Page | Page |
+|:--|:--|
+| ![Status page](docs/screenshots/01-status.jpg) | ![Analytics dashboard](docs/screenshots/02-dashboard-overview.jpg) |
+| **Status** — collector health, stored event counts, endpoint list | **Dashboard** — 44 views, 34.1% completion, 180.9 s watched |
+| ![Funnel by Experience](docs/screenshots/03-dashboard-funnel-by-experience.jpg) | ![Destinations, music and playback quality](docs/screenshots/04-dashboard-destinations-music-quality.jpg) |
+| **Funnel** — per-Experience 25 / 50 / 75 / 95 % stages | **Comparisons** — destination, music on/off, playback quality, daily trend |
+| ![Platforms and per-Experience table](docs/screenshots/05-dashboard-platforms-and-experiences.jpg) | ![Recent events](docs/screenshots/06-dashboard-recent-events.jpg) |
+| **Platform split** and the per-Experience breakdown | **Recent events** — the raw tail of the event log |
+| ![Creator A report](docs/screenshots/07-creator-a.jpg) | ![Creator B report](docs/screenshots/08-creator-b.jpg) |
+| **Creator A** — 18 views, 27.8 %, scoped to that creator only | **Creator B** — 13 views, 30.8 %; no other creator's rows appear |
+| ![CSV export](docs/screenshots/09-report-csv.jpg) | ![Player event log](docs/screenshots/10-player-event-log.jpg) |
+| **CSV export** — 24 columns, one row per Experience | **Player event log** — completion, progress ticks, engagement |
+| ![Player](docs/screenshots/11-player.jpg) | ![Test run](docs/screenshots/12-tests.jpg) |
+| **Player** — the capture path the mobile app mirrors | **Tests** — 129 pass, 0 fail |
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
